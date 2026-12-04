@@ -9,6 +9,7 @@ from ...kafka.events import TelemetryEvent
 router = APIRouter()
 
 def get_producer() -> KafkaProducerService:
+    """FastAPI dependency returning the singleton KafkaProducerService instance."""
     return get_kafka_producer()
 
 @router.post("/kafka/publish-telemetry")

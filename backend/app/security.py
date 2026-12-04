@@ -40,6 +40,7 @@ class MutationRateLimiter:
         dq.append(now)
 
     def reset(self) -> None:
+        """Clear all tracked per-client sliding-window request buckets."""
         self._buckets.clear()
 
 
@@ -47,6 +48,7 @@ _mutation_rate_limiter = MutationRateLimiter(max_requests=30, window_seconds=60.
 
 
 def get_mutation_rate_limiter() -> MutationRateLimiter:
+    """Return the shared MutationRateLimiter instance."""
     return _mutation_rate_limiter
 
 

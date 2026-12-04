@@ -25,6 +25,7 @@ class Settings(BaseSettings):
     LLM_API_KEY: str | None = None
     LLM_PROVIDER: str = "openai"  # 'openai', 'groq', or 'gemini'
     LLM_MODEL: str = "gpt-4o-mini"
+    # Estimated revenue exposure ($) per service revenue-weight unit per outage minute
     REVENUE_PER_WEIGHT_MINUTE: float = 150.0
 
     # API & Security settings

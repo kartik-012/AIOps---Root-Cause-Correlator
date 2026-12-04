@@ -61,6 +61,7 @@ from app.engines.suppression_engine import SuppressionEngine, build_signature_fr
 
 
 class SimilarIncidentsRequest(BaseModel):
+    """Request payload for pgvector nearest-neighbor historical incident retrieval."""
     anomaly_signature: list[float] = Field(..., min_length=7, max_length=7)
     top_k: int = Field(default=5, ge=1, le=50)
     false_positives_only: bool = False

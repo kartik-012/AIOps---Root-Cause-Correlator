@@ -21,7 +21,7 @@ def simulate_counterfactual(payload: CounterfactualRequest, db: DBSession):
     if not inc:
         raise HTTPException(status_code=404, detail="Incident not found")
 
-    # Build graph
+    # Construct service topology graph for causal cascade re-simulation
     services = db.scalars(select(Service)).all()
     deps = db.scalars(select(ServiceDependency)).all()
     svc_map = {s.name: str(s.id) for s in services}

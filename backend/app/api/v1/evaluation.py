@@ -4,6 +4,7 @@ from fastapi import APIRouter
 from app.engines.evaluation_runner import EvaluationRunner
 from app.models.schemas import EvaluationMetrics
 
+# Evaluation router benchmarking causal isolation accuracy and pipeline latency
 router = APIRouter()
 
 

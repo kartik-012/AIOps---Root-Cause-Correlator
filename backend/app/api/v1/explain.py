@@ -40,6 +40,7 @@ def build_incident_explanation(db: Session, incident_id: uuid.UUID) -> ExplainRe
     affected_names = [
         svc_name for svc_name, _, _ in ias_rows if svc_name and svc_name != root_svc_name
     ]
+    # Aggregate revenue exposure across the root cause service and all downstream casualties
     root_rev_weight = float(root_svc.revenue_weight or 0.0) if root_svc else 0.0
     total_rev_weight = root_rev_weight + sum(
         float(rev_w or 0.0) for svc_name, _, rev_w in ias_rows if svc_name and svc_name != root_svc_name

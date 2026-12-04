@@ -11,7 +11,7 @@ router = APIRouter()
 # Connected WebSocket clients
 active_connections: list[WebSocket] = []
 
-# In-process pub/sub subscriber queues (used by GraphQL Subscriptions & internal listeners)
+# Bounded in-process pub/sub subscriber queues (prevents slow consumers from leaking memory)
 _subscriber_queues: set[asyncio.Queue[dict[str, Any]]] = set()
 
 

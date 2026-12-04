@@ -11,7 +11,7 @@ Exposes production SRE observability metrics matching industry RED/USE standards
 from prometheus_client import Counter, Histogram, Gauge, generate_latest, CONTENT_TYPE_LATEST
 from fastapi import Response
 
-# 1. Anomaly detection counters
+# 1. Anomaly detection counters (partitioned by service, metric type, and severity)
 ANOMALIES_DETECTED_TOTAL = Counter(
     "aiops_anomalies_detected_total",
     "Total microservice anomaly events detected by EWMA algorithm",

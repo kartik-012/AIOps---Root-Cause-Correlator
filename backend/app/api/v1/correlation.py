@@ -52,6 +52,7 @@ router = APIRouter()
 
 
 class LaggedCorrelationRequest(BaseModel):
+    """Request payload for lagged Pearson/Spearman cross-correlation evaluation."""
     cause_service_id: str = "callee"
     effect_service_id: str = "caller"
     series_cause: list[float] = Field(default_factory=list)

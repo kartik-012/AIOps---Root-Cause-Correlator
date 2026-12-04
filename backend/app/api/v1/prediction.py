@@ -77,6 +77,7 @@ async def get_blast_radius(incident_id: uuid.UUID, db: DBSession):
             ),
         ]
 
+    # Push updated blast-radius ETAs to connected WebSocket and GraphQL subscribers
     await broadcast_event({
         "type": "blast_radius_updated",
         "incident_id": str(incident_id),

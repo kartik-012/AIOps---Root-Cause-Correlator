@@ -319,7 +319,6 @@ main {
   background: rgba(242, 184, 75, 0.08);
   border: 1px solid rgba(242, 184, 75, 0.28);
   margin-bottom: 10px;
-  cursor: pointer;
   transition: all 0.2s ease;
 }
 

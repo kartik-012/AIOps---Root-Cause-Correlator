@@ -14,6 +14,7 @@ from app.security import verify_operator_access
 GRPC_TARGET = os.getenv("GRPC_DIAGNOSTIC_TARGET", "localhost:50051")
 INTERNAL_SIM_API = os.getenv("INTERNAL_SIM_API", "http://localhost:8000")
 
+# Shared async gRPC diagnostic client targeting the local or configured service mesh
 _client = DiagnosticClient(target=GRPC_TARGET)
 
 router = APIRouter()

@@ -48,7 +48,7 @@ export function useIncidentSocket(onEvent) {
         try {
           const payload = JSON.parse(event.data)
           setLastEvent(payload)
-          if (onEvent) onEvent(payload)
+          if (onEventRef.current) onEventRef.current(payload)
         } catch (err) {
           console.error('[WebSocket] Failed to parse message:', err)
         }
@@ -56,8 +56,10 @@ export function useIncidentSocket(onEvent) {
 
       ws.onclose = () => {
         setIsConnected(false)
-        console.log('[WebSocket] Disconnected, attempting reconnect in 3s...')
-        reconnectTimeoutRef.current = setTimeout(connect, 3000)
+        if (!isUnmountedRef.current) {
+          console.log('[WebSocket] Disconnected, attempting reconnect in 3s...')
+          reconnectTimeoutRef.current = setTimeout(connect, 3000)
+        }
       }
 
       ws.onerror = (err) => {
@@ -66,15 +68,25 @@ export function useIncidentSocket(onEvent) {
       }
     } catch (e) {
       console.warn('[WebSocket] Init error:', e)
-      reconnectTimeoutRef.current = setTimeout(connect, 3000)
+      if (!isUnmountedRef.current) {
+        reconnectTimeoutRef.current = setTimeout(connect, 3000)
+      }
     }
-  }, [onEvent])
+  }, [])
 
   useEffect(() => {
+    isUnmountedRef.current = false
     connect()
     return () => {
-      if (reconnectTimeoutRef.current) clearTimeout(reconnectTimeoutRef.current)
-      if (wsRef.current) wsRef.current.close()
+      isUnmountedRef.current = true
+      if (reconnectTimeoutRef.current) {
+        clearTimeout(reconnectTimeoutRef.current)
+        reconnectTimeoutRef.current = null
+      }
+      if (wsRef.current) {
+        wsRef.current.close()
+        wsRef.current = null
+      }
     }
   }, [connect])
 

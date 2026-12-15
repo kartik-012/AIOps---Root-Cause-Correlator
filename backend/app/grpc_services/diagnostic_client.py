@@ -54,9 +54,11 @@ class DiagnosticClient:
 
     async def close(self):
         if self._channel:
-            await self._channel.close()
-            self._channel = None
-            self._stub = None
+            try:
+                await self._channel.close()
+            finally:
+                self._channel = None
+                self._stub = None
 
     async def get_health(self, service_id: str, timeout: float = 5.0) -> Optional[HealthData]:
         await self.connect()

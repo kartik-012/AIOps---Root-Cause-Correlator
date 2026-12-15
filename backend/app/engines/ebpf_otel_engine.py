@@ -151,7 +151,7 @@ class EbpfKernelProbeEngine:
                 ),
                 EbpfHookMetric(
                     probe_type="kprobe",
-                    hook_name=" throttle_cfs_rq",
+                    hook_name="throttle_cfs_rq",
                     subsystem="cpu_scheduler",
                     current_value=94.2,
                     baseline_value=0.0,

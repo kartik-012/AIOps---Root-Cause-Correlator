@@ -9,8 +9,19 @@ export function useIncidentSocket(onEvent) {
   const [lastEvent, setLastEvent] = useState(null)
   const wsRef = useRef(null)
   const reconnectTimeoutRef = useRef(null)
+  const isUnmountedRef = useRef(false)
+  const onEventRef = useRef(onEvent)
+
+  useEffect(() => {
+    onEventRef.current = onEvent
+  }, [onEvent])
 
   const connect = useCallback(() => {
+    if (isUnmountedRef.current) return
+    if (reconnectTimeoutRef.current) {
+      clearTimeout(reconnectTimeoutRef.current)
+      reconnectTimeoutRef.current = null
+    }
     let wsUrl
     if (import.meta.env.VITE_WS_URL) {
       wsUrl = `${import.meta.env.VITE_WS_URL.replace(/\/$/, '')}/api/v1/ws/incidents`

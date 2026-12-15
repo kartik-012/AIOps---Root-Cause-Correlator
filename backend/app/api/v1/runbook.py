@@ -331,6 +331,7 @@ async def dispatch_dossier_to_admin_phone(
     """Dispatch the signed Mobile Incident Dossier Magic-Link to the Admin's phone via Slack/Discord Webhook or Email."""
     import os
     import smtplib
+    from urllib.parse import quote_plus
     from email.message import EmailMessage
     import httpx
     from app.engines.remediation_engine import get_remediation_engine
@@ -344,8 +345,8 @@ async def dispatch_dossier_to_admin_phone(
 
     origin = frontend_origin.rstrip("/")
     magic_url = (
-        f"{origin}/?mode=mobile-admin&session={session['session_id']}"
-        f"&token={session['magic_link_token']}&svc={session['target_service']}"
+        f"{origin}/?mode=mobile-admin&session={quote_plus(str(session['session_id']))}"
+        f"&token={quote_plus(str(session['magic_link_token']))}&svc={quote_plus(str(session['target_service']))}"
     )
 
     channels_dispatched: list[str] = []
@@ -364,7 +365,7 @@ async def dispatch_dossier_to_admin_phone(
                 f"📱 **Tap on Phone to Pause Timer / Dry-Run / Approve 5% Canary:**\n{magic_url}"
             )
             payload = {"content": text_msg} if "discord" in clean_url.lower() else {"text": text_msg}
-            async with httpx.AsyncClient(timeout=6.0) as client:
+            async with httpx.AsyncClient(timeout=6.0, follow_redirects=False) as client:
                 await client.post(clean_url, json=payload)
             channels_dispatched.append("webhook_mobile_push")
         except WebhookSecurityError as sec_err:

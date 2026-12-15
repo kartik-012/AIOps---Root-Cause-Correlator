@@ -46,10 +46,10 @@ class VerificationEngine:
         # Normalize name like "Payment Service" -> "payment-service" if needed
         svc_lookup = str(suspected_svc).lower().replace(" ", "-")
 
-        orig_conf = float(
-            getattr(incident, "confidence", None)
-            or getattr(incident, "confidence_score", 0.75)
-        )
+        raw_conf = getattr(incident, "confidence", None)
+        if raw_conf is None:
+            raw_conf = getattr(incident, "confidence_score", None)
+        orig_conf = float(raw_conf if raw_conf is not None else 0.75)
         inc_id = str(getattr(incident, "incident_id", "unknown"))
 
         health_data = await self.client.get_health(svc_lookup)

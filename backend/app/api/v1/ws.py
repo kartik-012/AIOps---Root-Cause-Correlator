@@ -36,6 +36,8 @@ async def incident_websocket(websocket: WebSocket):
             data = await websocket.receive_text()
             await websocket.send_text(json.dumps({"type": "ack", "data": data}))
     except WebSocketDisconnect:
+        pass
+    finally:
         if websocket in active_connections:
             active_connections.remove(websocket)
 

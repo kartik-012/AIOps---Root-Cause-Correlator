@@ -1,4 +1,4 @@
-import React, { useState } from 'react'
+import React, { useState, useRef, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
 import { sound } from '../utils/audio'
 import { api } from '../hooks/useApi'
@@ -7,6 +7,16 @@ export function ChaosStudio({ onInject, onReset }) {
   const [loading, setLoading] = useState(false)
   const [demoStep, setDemoStep] = useState(null)
   const [gameDayReport, setGameDayReport] = useState(null)
+  const demoTimersRef = useRef([])
+
+  const clearDemoTimers = () => {
+    demoTimersRef.current.forEach((id) => clearTimeout(id))
+    demoTimersRef.current = []
+  }
+
+  useEffect(() => {
+    return () => clearDemoTimers()
+  }, [])
 
   const handleChaos = async (scenario) => {
     sound.alert()
@@ -22,6 +32,7 @@ export function ChaosStudio({ onInject, onReset }) {
   }
 
   const handleInteractiveDemo = async () => {
+    clearDemoTimers()
     sound.whoosh()
     setLoading(true)
     setDemoStep('1/4: Injecting Payment DB Pool Chaos & Publishing to Kafka...')
@@ -29,24 +40,29 @@ export function ChaosStudio({ onInject, onReset }) {
     try {
       await api.injectChaos('db_pool_exhaustion')
 
-      setTimeout(() => {
+      demoTimersRef.current.push(setTimeout(() => {
         sound.alert()
         setDemoStep('2/4: EWMA Anomaly Detected on payment-service (z=5.4σ)...')
-      }, 1000)
+      }, 1000))
 
-      setTimeout(async () => {
+      demoTimersRef.current.push(setTimeout(async () => {
         sound.click()
         setDemoStep('3/4: gRPC Diagnostic Calling GetHealthStatus (:50051)...')
-        const data = await api.runCorrelation()
-        if (onInject) onInject('db_pool_exhaustion', data)
-      }, 2100)
+        try {
+          const data = await api.runCorrelation()
+          if (onInject) onInject('db_pool_exhaustion', data)
+        } catch (err) {
+          console.error('Interactive demo correlation step failed:', err)
+        }
+      }, 2100))
 
-      setTimeout(() => {
+      demoTimersRef.current.push(setTimeout(() => {
         sound.success()
         setDemoStep('4/4: Root Cause Isolated to Payment DB! (Confidence boosted to 94%)')
-        setTimeout(() => setDemoStep(null), 3500)
-      }, 3400)
+        demoTimersRef.current.push(setTimeout(() => setDemoStep(null), 3500))
+      }, 3400))
     } catch (e) {
+      clearDemoTimers()
       setDemoStep(null)
     } finally {
       setLoading(false)
@@ -88,6 +104,7 @@ export function ChaosStudio({ onInject, onReset }) {
   }
 
   const handleReset = async () => {
+    clearDemoTimers()
     sound.success()
     setDemoStep(null)
     setGameDayReport(null)

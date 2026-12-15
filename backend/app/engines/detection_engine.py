@@ -413,6 +413,14 @@ class DetectionEngine:
                     except Exception:
                         pass
                 del self._states[k]
+            if hasattr(self, "_seasonal_models"):
+                seasonal_keys_to_del = [
+                    k for k in self._seasonal_models.keys()
+                    if (service_id is None or k[0] == str(service_id))
+                    and (metric_type is None or k[1] == str(metric_type))
+                ]
+                for k in seasonal_keys_to_del:
+                    del self._seasonal_models[k]
 
 
 class DiurnalSeasonalBaseline:

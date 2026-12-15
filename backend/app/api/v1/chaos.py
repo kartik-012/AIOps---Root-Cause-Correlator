@@ -216,6 +216,37 @@ async def inject_chaos(
                 pass
             injected.append({"service": prod.name, "metric": "latency_ms", "z_score": 3.6, "severity": "high"})
 
+    elif payload.scenario == "network_latency":
+        ord_s = svc_map.get("order-service") or svc_map.get("order")
+        gw = svc_map.get("api-gateway")
+
+        if ord_s:
+            try:
+                a1 = Anomaly(service_id=ord_s.id, metric_type="latency_ms", z_score=4.7, severity="critical", detected_at=t0)
+                db.add(a1)
+            except Exception:
+                pass
+            injected.append({"service": ord_s.name, "metric": "latency_ms", "z_score": 4.7, "severity": "critical"})
+            await broadcast_event({
+                "type": "anomaly_detected",
+                "service_id": str(ord_s.id),
+                "service_name": ord_s.name,
+                "metric_type": "latency_ms",
+                "value": 740.0,
+                "z_score": 4.7,
+                "severity": "critical",
+                "timestamp": t0.isoformat(),
+            })
+
+        if gw:
+            t1 = t0 + timedelta(seconds=3)
+            try:
+                a2 = Anomaly(service_id=gw.id, metric_type="latency_ms", z_score=3.5, severity="high", detected_at=t1)
+                db.add(a2)
+            except Exception:
+                pass
+            injected.append({"service": gw.name, "metric": "latency_ms", "z_score": 3.5, "severity": "high"})
+
     try:
         db.commit()
     except Exception:

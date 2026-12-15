@@ -186,6 +186,11 @@ class CorrelatedChangeEvent:
     proximity_boost: float
 
 
+def _ensure_utc(dt: datetime) -> datetime:
+    """Normalize naive datetimes to UTC to prevent naive/aware subtraction TypeErrors."""
+    return dt.replace(tzinfo=timezone.utc) if dt.tzinfo is None else dt
+
+
 def find_correlating_deployment(
     service_id: str,
     anomaly_onset: datetime,
@@ -203,11 +208,12 @@ def find_correlating_deployment(
     best_match: CorrelatedChangeEvent | None = None
     min_delta_sec: float | None = None
     max_window_sec = max(0.0, float(window_minutes) * 60.0)
+    onset_utc = _ensure_utc(anomaly_onset)
 
     for ev in change_events:
         if ev.service_id != service_id:
             continue
-        delta_sec = (anomaly_onset - ev.deployed_at).total_seconds()
+        delta_sec = (onset_utc - _ensure_utc(ev.deployed_at)).total_seconds()
         # Must occur prior to or at anomaly onset (delta_sec >= 0) and within window
         if 0.0 <= delta_sec <= max_window_sec:
             if min_delta_sec is None or delta_sec < min_delta_sec:

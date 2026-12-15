@@ -43,11 +43,13 @@ class KafkaProducerService:
             self.producer = None
 
     async def stop(self):
-        """Stop the Kafka producer."""
+        """Stop the Kafka producer and clear reference."""
         if self.producer:
-            await self.producer.stop()
-            logger.info("Kafka Producer stopped.")
-            self.producer = None
+            try:
+                await self.producer.stop()
+                logger.info("Kafka Producer stopped.")
+            finally:
+                self.producer = None
             
     async def _publish(self, topic: str, event: BaseModel):
         """Internal method to publish a Pydantic model to a topic."""

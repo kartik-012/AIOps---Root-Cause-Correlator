@@ -41,7 +41,7 @@ class BaseKafkaConsumer(abc.ABC):
             self.consumer = None
             
     async def stop(self):
-        """Stop the consumer."""
+        """Stop the consumer and clean up background task and client state."""
         self._running = False
         if self._task:
             self._task.cancel()
@@ -49,10 +49,14 @@ class BaseKafkaConsumer(abc.ABC):
                 await self._task
             except asyncio.CancelledError:
                 pass
+            finally:
+                self._task = None
         if self.consumer:
-            await self.consumer.stop()
-            logger.info(f"Kafka Consumer {self.__class__.__name__} stopped.")
-            self.consumer = None
+            try:
+                await self.consumer.stop()
+                logger.info(f"Kafka Consumer {self.__class__.__name__} stopped.")
+            finally:
+                self.consumer = None
             
     async def _consume_loop(self):
         """Internal loop to consume messages."""
@@ -66,7 +70,8 @@ class BaseKafkaConsumer(abc.ABC):
                     logger.error(f"Error handling message from {msg.topic} in {self.__class__.__name__}: {e}")
         except Exception as e:
             logger.error(f"Consumer loop error in {self.__class__.__name__}: {e}")
-            # Real app might want to reconnect here
+        finally:
+            self._running = False
 
     @abc.abstractmethod
     async def handle_message(self, topic: str, value: dict):

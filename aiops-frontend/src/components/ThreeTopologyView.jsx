@@ -348,10 +348,13 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
       }
     }
 
+    const onMouseDown = () => { renderer.domElement.style.cursor = 'grabbing' }
+    const onMouseUp = () => { renderer.domElement.style.cursor = 'grab' }
+
     renderer.domElement.addEventListener('mousemove', onPointerMove)
     renderer.domElement.addEventListener('click', onClick)
-    renderer.domElement.addEventListener('mousedown', () => { renderer.domElement.style.cursor = 'grabbing' })
-    renderer.domElement.addEventListener('mouseup', () => { renderer.domElement.style.cursor = 'grab' })
+    renderer.domElement.addEventListener('mousedown', onMouseDown)
+    renderer.domElement.addEventListener('mouseup', onMouseUp)
 
     // ── 13. Direct 60 FPS DOM Transform Projection (Zero React State Lag) ──
     const updateDOMTagPositions = () => {
@@ -466,6 +469,8 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
       cancelAnimationFrame(animId)
       renderer.domElement.removeEventListener('mousemove', onPointerMove)
       renderer.domElement.removeEventListener('click', onClick)
+      renderer.domElement.removeEventListener('mousedown', onMouseDown)
+      renderer.domElement.removeEventListener('mouseup', onMouseUp)
       window.removeEventListener('resize', onResize)
       controls.dispose()
       if (container.contains(renderer.domElement)) {

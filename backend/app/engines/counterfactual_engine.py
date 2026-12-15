@@ -62,6 +62,7 @@ class CounterfactualEngine:
                     # Downgrade z_score
                     simulated_anomalies.append(
                         AnomalyEvent(
+                            id=a.id,
                             service_id=a.service_id,
                             metric_type=a.metric_type,
                             z_score=min(a.z_score, capped_value),

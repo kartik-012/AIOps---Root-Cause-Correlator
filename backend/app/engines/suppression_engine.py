@@ -68,8 +68,9 @@ def encode_cyclical_time(
         # Continuous 24-hour wraparound (e.g. 23:55 -> 23.917h wraps smoothly into 00:05 -> 0.083h)
         angle = (float(hour_value) % 24.0) * (2.0 * math.pi / 24.0)
     else:
+        eff_period = period_hours if period_hours > 0 else 4.0
         angle = (
-            (float(hour_value) % period_hours) * (2.0 * math.pi / period_hours)
+            (float(hour_value) % eff_period) * (2.0 * math.pi / eff_period)
             + (float(day_of_week) % 7.0) * (2.0 * math.pi / 7.0)
         )
     return round(math.cos(angle), 6), round(math.sin(angle), 6)

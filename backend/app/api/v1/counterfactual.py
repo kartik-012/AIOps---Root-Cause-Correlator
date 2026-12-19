@@ -7,7 +7,7 @@ from app.dependencies import DBSession
 from app.graph.dependency_graph import DependencyGraph
 from app.engines.correlation_engine import AnomalyEvent
 from app.engines.counterfactual_engine import CounterfactualEngine
-from app.models.db_models import Incident, Anomaly, Service, ServiceDependency, IncidentAffectedService
+from app.models.db_models import Incident, Anomaly, Service, ServiceDependency
 from app.models.schemas import CounterfactualRequest, CounterfactualResponse
 
 router = APIRouter()

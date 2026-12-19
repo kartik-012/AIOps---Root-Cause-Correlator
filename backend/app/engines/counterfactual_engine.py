@@ -4,7 +4,6 @@ Re-evaluates whether a cascade would still occur if a given service's metric was
 """
 
 from dataclasses import dataclass
-from typing import Any
 
 from app.engines.correlation_engine import AnomalyEvent, CorrelationEngine
 from app.graph.dependency_graph import DependencyGraph

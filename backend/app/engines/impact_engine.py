@@ -47,7 +47,7 @@ class ImpactEngine:
         revenue_weight = float(node_data.get("revenue_weight", 1.0))
 
         if custom_affected_count is not None:
-            downstream_count = custom_affected_count
+            downstream_count = max(0, custom_affected_count)
         else:
             # Count all callers that depend on this service
             callers = self.dep_graph.get_all_upstream_callers(service_id)

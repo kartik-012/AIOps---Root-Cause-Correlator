@@ -1,6 +1,6 @@
 """API routes for Kafka ingestion."""
 
-from fastapi import APIRouter, HTTPException, Depends
+from fastapi import APIRouter, Depends
 from typing import List
 
 from ...kafka import get_kafka_producer, KafkaProducerService, get_kafka_config

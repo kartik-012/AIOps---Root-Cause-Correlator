@@ -19,7 +19,7 @@ export const api = {
   },
 
   async getIncidentDetail(id) {
-    const res = await fetch(`${API_BASE}/correlation/incidents/${id}`)
+    const res = await fetch(`${API_BASE}/correlation/incidents/${encodeURIComponent(id)}`)
     return res.json()
   },
 
@@ -29,7 +29,7 @@ export const api = {
   },
 
   async getBlastRadius(id) {
-    const res = await fetch(`${API_BASE}/prediction/blast-radius/${id}`)
+    const res = await fetch(`${API_BASE}/prediction/blast-radius/${encodeURIComponent(id)}`)
     return res.json()
   },
 
@@ -46,7 +46,7 @@ export const api = {
   },
 
   async getImpact(id) {
-    const res = await fetch(`${API_BASE}/impact/${id}`)
+    const res = await fetch(`${API_BASE}/impact/${encodeURIComponent(id)}`)
     return res.json()
   },
 
@@ -61,7 +61,7 @@ export const api = {
   },
 
   async getExplanation(id) {
-    const res = await fetch(`${API_BASE}/explain/${id}`, { method: 'POST' })
+    const res = await fetch(`${API_BASE}/explain/${encodeURIComponent(id)}`, { method: 'POST' })
     return res.json()
   },
 

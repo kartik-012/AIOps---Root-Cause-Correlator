@@ -1,6 +1,5 @@
 """Counterfactual Engine router — What-if incident re-simulation."""
 
-import uuid
 from fastapi import APIRouter, HTTPException
 from sqlalchemy import select
 

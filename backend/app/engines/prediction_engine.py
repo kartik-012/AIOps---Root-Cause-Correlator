@@ -4,8 +4,6 @@ Forecasts cascade propagation downstream from currently anomalous nodes across t
 """
 
 from dataclasses import dataclass
-from typing import Any
-import networkx as nx
 
 from app.graph.dependency_graph import DependencyGraph
 

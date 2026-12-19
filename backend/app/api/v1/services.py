@@ -1,7 +1,7 @@
 """Service registry and topology graph endpoints."""
 
 import uuid
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter
 from sqlalchemy import select
 
 from app.dependencies import DBSession

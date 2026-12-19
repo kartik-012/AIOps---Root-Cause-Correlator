@@ -51,7 +51,7 @@ export const api = {
   },
 
   async getRunbook(rootCauseType) {
-    const res = await fetch(`${API_BASE}/runbook/${rootCauseType}`)
+    const res = await fetch(`${API_BASE}/runbook/${encodeURIComponent(rootCauseType)}`)
     return res.json()
   },
 

@@ -81,7 +81,7 @@ export const api = {
 
   // gRPC Diagnostics
   async getServiceHealth(serviceId) {
-    const res = await fetch(`${API_BASE}/diagnostics/${serviceId}/health`)
+    const res = await fetch(`${API_BASE}/diagnostics/${encodeURIComponent(serviceId)}/health`)
     return res.json()
   },
 
@@ -268,7 +268,7 @@ export const api = {
   // Principal SRE Feature 6: Linux eBPF CO-RE Kernel Probes & Standard OTLP /v1/traces Receiver
   async getEbpfKernelProbes(serviceId = 'payment-service', faultType = 'db_pool_exhaustion') {
     const params = new URLSearchParams({ fault_type: faultType })
-    const res = await fetch(`${API_BASE}/diagnostics/ebpf/${serviceId}?${params.toString()}`)
+    const res = await fetch(`${API_BASE}/diagnostics/ebpf/${encodeURIComponent(serviceId)}?${params.toString()}`)
     if (!res.ok) throw new Error('eBPF probe fetch failed')
     return res.json()
   },

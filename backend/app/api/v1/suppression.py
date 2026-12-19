@@ -57,7 +57,7 @@ def check_suppression(payload: SuppressionCheckRequest, db: DBSession):
 
 
 from pydantic import BaseModel, Field
-from app.engines.suppression_engine import SuppressionEngine, build_signature_from_timestamp
+from app.engines.suppression_engine import build_signature_from_timestamp
 
 
 class SimilarIncidentsRequest(BaseModel):

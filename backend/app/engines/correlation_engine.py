@@ -297,7 +297,7 @@ def compute_personalized_pagerank_scores(
         return {nodes[0]: 1.0}
 
     min_ts = min(
-        (service_earliest[u].detected_at for u in nodes if u in service_earliest),
+        (_ensure_utc(service_earliest[u].detected_at) for u in nodes if u in service_earliest),
         default=datetime.now(timezone.utc),
     )
 
@@ -305,7 +305,7 @@ def compute_personalized_pagerank_scores(
     for u in nodes:
         ev = service_earliest.get(u)
         if ev is not None:
-            delta_sec = max(0.0, (ev.detected_at - min_ts).total_seconds())
+            delta_sec = max(0.0, (_ensure_utc(ev.detected_at) - min_ts).total_seconds())
             sev = max(abs(float(ev.z_score)), 0.1)
             raw_weights[u] = sev * math.exp(-delta_sec / max(tau_seconds, 1.0))
         else:

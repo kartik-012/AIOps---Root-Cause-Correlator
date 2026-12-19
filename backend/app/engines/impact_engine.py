@@ -53,14 +53,15 @@ class ImpactEngine:
             callers = self.dep_graph.get_all_upstream_callers(service_id)
             downstream_count = len(callers)
 
-        sev_multiplier = self.SEVERITY_MULTIPLIERS.get(severity.lower(), 2.0)
+        normalized_severity = (severity or "high").lower()
+        sev_multiplier = self.SEVERITY_MULTIPLIERS.get(normalized_severity, 2.0)
 
         # Multiplier of 1 + dependents so even isolated services score proportional to revenue
         impact_score = round(sev_multiplier * revenue_weight * (1 + downstream_count), 2)
 
         return ImpactAssessment(
             impact_score=impact_score,
-            severity_label=severity.lower(),
+            severity_label=normalized_severity,
             service_id=service_id,
             service_name=name,
             revenue_weight=revenue_weight,

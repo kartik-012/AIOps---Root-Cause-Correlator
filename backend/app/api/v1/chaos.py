@@ -8,7 +8,7 @@ from pydantic import BaseModel
 
 from app.dependencies import DBSession
 from app.security import verify_operator_access
-from app.models.db_models import Service, Anomaly, MetricRaw
+from app.models.db_models import Service, Anomaly
 from app.api.v1.ws import broadcast_event
 from app.kafka import get_kafka_producer
 from app.kafka.events import TelemetryEvent

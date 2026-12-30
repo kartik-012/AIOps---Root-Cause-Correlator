@@ -51,12 +51,14 @@ class KafkaProducerService:
             finally:
                 self.producer = None
             
-    async def _publish(self, topic: str, event: BaseModel):
+    async def _publish(self, topic: str, event: BaseModel, *, require_ack=False):
         """Internal method to publish a Pydantic model to a topic."""
         if not self.producer:
             from app.config import get_settings
             if not get_settings().KAFKA_ENABLED:
                 return
+            if require_ack:
+                raise RuntimeError("Broker unavailable")
             logger.warning(f"Cannot publish to {topic}: Producer is not started or failed to initialize.")
             return
             
@@ -64,10 +66,12 @@ class KafkaProducerService:
             await self.producer.send_and_wait(topic, event.model_dump())
             logger.debug(f"Published event to {topic}")
         except Exception as e:
+            if require_ack:
+                raise
             logger.error(f"Error publishing event to {topic}: {e}")
 
-    async def publish_telemetry(self, event: TelemetryEvent):
-        await self._publish(self.config.TOPIC_TELEMETRY, event)
+    async def publish_telemetry(self, event: TelemetryEvent, *, require_ack=False):
+        await self._publish(self.config.TOPIC_TELEMETRY, event, require_ack=require_ack)
 
     async def publish_incident(self, event: IncidentEvent):
         topic = self.config.TOPIC_INCIDENT_DETECTED if event.event_type == "detected" else self.config.TOPIC_INCIDENT_UPDATED

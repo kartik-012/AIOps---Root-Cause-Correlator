@@ -18,7 +18,9 @@ services:
       - {key: REQUIRE_AUTH_FOR_MUTATIONS, value: "true"}
       - {key: ALLOW_CHAOS, value: "false"}
       - {key: REPLICA_MODE, value: "false"}
-      - {key: KAFKA_ENABLED, value: "false"}
-      - {key: COPILOT_PROVIDER, value: "off"}
+      - {key: KAFKA_ENABLED, value: "true"}
+      - {key: KAFKA_EMBEDDED, value: "true"}
+      - {key: KAFKA_BOOTSTRAP_SERVERS, value: "127.0.0.1:9092"}
+      - {key: COPILOT_PROVIDER, value: "semantic"}
       - {key: OPENBLAS_NUM_THREADS, value: "1"}
       - {key: OMP_NUM_THREADS, value: "1"}

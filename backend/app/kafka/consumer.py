@@ -21,6 +21,11 @@ class BaseKafkaConsumer(abc.ABC):
         self.consumer = None
         self._running = False
         self._task = None
+        self.processed = 0
+
+    @property
+    def running(self):
+        return self._running and self._task is not None and not self._task.done()
         
     async def start(self):
         """Start the consumer and begin listening to topics."""
@@ -66,6 +71,7 @@ class BaseKafkaConsumer(abc.ABC):
                     break
                 try:
                     await self.handle_message(msg.topic, msg.value)
+                    self.processed += 1
                 except Exception as e:
                     logger.error(f"Error handling message from {msg.topic} in {self.__class__.__name__}: {e}")
         except Exception as e:

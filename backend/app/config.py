@@ -16,6 +16,7 @@ class Settings(BaseSettings):
     SECRET_KEY: str = "change-me-in-production"
     DEBUG: bool = True
     KAFKA_ENABLED: bool = True
+    KAFKA_EMBEDDED: bool = False
 
     # Detection engine defaults
     EWMA_ALPHA: float = 0.3
@@ -36,7 +37,7 @@ class Settings(BaseSettings):
     PROJECT_NAME: str = "AIOps Root Cause Correlator"
     VERSION: str = "1.2.0"
     ENVIRONMENT: Literal["development", "demo", "interview", "test", "staging", "production"] = "development"
-    COPILOT_PROVIDER: Literal["off", "local", "openai", "groq"] = "off"
+    COPILOT_PROVIDER: Literal["off", "local", "semantic", "openai", "groq"] = "off"
     PUBLIC_ORIGIN: str | None = None
     SEED_TRAINING_DATA: bool = False
     ALLOW_CHAOS: bool = False

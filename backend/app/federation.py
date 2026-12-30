@@ -93,7 +93,7 @@ def subject(token, keys, nonce, settings):
 def client():
     import ssl
     ca = get_settings().OIDC_CA_FILE
-    return httpx.Client(timeout=6, follow_redirects=False, trust_env=False,
+    return httpx.Client(timeout=httpx.Timeout(6, read=75 if get_settings().OIDC_ISSUER.endswith('.onrender.com') else 6), follow_redirects=False, trust_env=False,
                         verify=ssl.create_default_context(cafile=ca) if ca else True)
 
 

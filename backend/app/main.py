@@ -1,4 +1,4 @@
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, AsyncExitStack
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from strawberry.fastapi import GraphQLRouter
@@ -39,6 +39,20 @@ settings = get_settings()
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    async with AsyncExitStack() as stack:
+        if settings.COPILOT_PROVIDER == "semantic":
+            import asyncio
+            from app.services.semantic import embed
+            await asyncio.to_thread(embed, "startup")
+        if settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED:
+            from app.kafka.embedded import broker
+            app.state.broker = await stack.enter_async_context(broker())
+        await stack.enter_async_context(services_lifespan(app))
+        yield
+
+
+@asynccontextmanager
+async def services_lifespan(app: FastAPI):
     """Application lifespan context manager with automatic DB auto-seeding."""
     validate_release(settings)
     if settings.protected and not database_status()["ready"]:
@@ -107,6 +121,11 @@ async def lifespan(app: FastAPI):
             audit_consumer = AuditConsumer()
             await telemetry_consumer.start()
             await audit_consumer.start()
+            if settings.protected and not (telemetry_consumer.running and audit_consumer.running):
+                await telemetry_consumer.stop()
+                await audit_consumer.stop()
+                await producer.stop()
+                raise RuntimeError("Configured Kafka consumers did not start")
             app.state.telemetry_consumer = telemetry_consumer
             app.state.audit_consumer = audit_consumer
         except Exception as e:
@@ -260,6 +279,9 @@ def prometheus_metrics():
 def readiness():
     from fastapi.responses import JSONResponse
     result = database_status()
+    if settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED:
+        result["ready"] = result["ready"] and app.state.broker.returncode is None and (
+            app.state.telemetry_consumer.running and app.state.audit_consumer.running)
     public = {"ready": result["ready"]} if settings.protected else result
     return JSONResponse(public, status_code=200 if result["ready"] else 503)
 

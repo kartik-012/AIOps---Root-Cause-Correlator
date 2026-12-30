@@ -41,7 +41,7 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
   }, [])
   const disabled = !preview && (!incident || detail.simulated)
   const model = status?.configured && !fallback
-  const cloud = model && status.provider !== 'local'
+  const cloud = model && !['local', 'semantic'].includes(status.provider)
 
   function lookup(q) {
     if (preview) {
@@ -102,7 +102,9 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
               ? 'Evidence lookup'
               : cloud
                 ? status.provider + ' · ' + status.model
-                : 'Local AI · ' + status.model}
+                : status.provider === 'semantic'
+                  ? 'On-server AI · ' + status.model
+                  : 'Local AI · ' + status.model}
         </span>
         {status?.configured && (
           <button

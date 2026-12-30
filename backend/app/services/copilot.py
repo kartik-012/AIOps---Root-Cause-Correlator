@@ -77,6 +77,8 @@ class InferenceUnavailable(Exception):
 
 
 def provider(settings: Settings):
+    if settings.COPILOT_PROVIDER == "semantic":
+        return None, "MiniLM-L3-v2", {}
     if settings.COPILOT_PROVIDER == "local":
         return "http://127.0.0.1:8093/v1/chat/completions", "aiops-local", {}
     if settings.COPILOT_PROVIDER in ("openai", "groq") and settings.LLM_API_KEY:
@@ -201,6 +203,15 @@ def validated_reply(text: str, facts: list[Fact]):
 
 async def infer(settings, facts, question, preview, transport=None):
     url, model, headers = provider(settings)
+    if settings.COPILOT_PROVIDER == "semantic":
+        from app.services.semantic import rank
+
+        try:
+            opening = await asyncio.to_thread(rank, question, facts, STARTS)
+        except Exception as exc:
+            raise InferenceUnavailable() from exc
+        reply = selected_reply(opening, facts, question)
+        return {**reply, "provider": "semantic", "model": model}
     payload = {"model":model, "messages":messages(facts,question,preview),
                "temperature":0.0,"max_tokens":160,"stream":False}
     if settings.COPILOT_PROVIDER == "local":

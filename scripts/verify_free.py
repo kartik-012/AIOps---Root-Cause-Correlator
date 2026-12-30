@@ -20,6 +20,23 @@ with TestClient(app,base_url=origin,headers={"Origin":origin}) as c:
     assert c.post("/api/v1/auth/login",json={"username":"admin","password":os.environ["TEST_PASSWORD"]}).status_code==200
     assert c.get("/api/v1/auth/session").json()["authenticator"]
     assert c.get("/api/v1/operations/database").json()["writable"]
+    import time
+    for question, title in [("Which deployment caused this?", "Deployment"), ("Why 19 seconds?", "Alert sequence"),
+                            ("What was the query time?", "Request trace")]:
+        reply=c.post("/api/v1/copilot/ask", json={"incident":"INC-4821","question":question}).json()
+        assert reply["provider"]=="semantic" and reply["sources"][reply["citations"][0]-1]["title"]==title,reply
+        print(question,reply["mode"])
+    path="/api/v1/kafka/"
+    status=c.get(path+"status").json()
+    assert status["producer_connected"] and status["telemetry_running"] and status["audit_running"]
+    assert c.post(path+"publish-telemetry",json=dict(service_id="payment-service",metric_type="latency",value=14)).json()["status"]=="published"
+    for _ in range(100):
+        if c.get(path+"status").json()["telemetry_processed"]>status["telemetry_processed"]:
+            break
+        time.sleep(.1)
+    else:
+        raise AssertionError("Telemetry never consumed")
+    print("Peak memory (bytes)",open("/sys/fs/cgroup/memory.peak").read())
     assert c.post("/api/v1/auth/logout").status_code==200
     assert c.get("/api/v1/incidents").status_code==401
 print("Verified TLS database setup, admin, MFA availability, anonymous denial, HTTPS origin, UI and logout under 512 MiB")
@@ -61,6 +78,7 @@ else:
             docker(
                 *common,
                 "--read-only",
+                "--tmpfs=/tmp:rw,noexec,nosuid,size=96m",
                 "--memory=512m",
                 "--memory-swap=512m",
                 "--cap-drop=ALL",

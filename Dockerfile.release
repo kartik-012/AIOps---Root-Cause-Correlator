@@ -10,9 +10,24 @@ WORKDIR /app
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ENVIRONMENT=production DEBUG=false KAFKA_ENABLED=false
 COPY backend/requirements.txt ./
 RUN pip install --no-cache-dir --only-binary=:all: -r requirements.txt && pip check
-FROM dependencies AS release
+RUN pip install --only-binary=:all: --no-cache-dir onnxruntime==1.23.2 tokenizers==0.22.2
+RUN pip check
+ARG MODEL=https://huggingface.co/sentence-transformers/paraphrase-MiniLM-L3-v2/resolve/4ca70771034acceecb2e72475f72050fcdde4ddc
+ADD --checksum=sha256:7b411e18f5974428b388be5667cf76d57c2a52968e1d6b0153a30a8ccfb34204 --chmod=444 ${MODEL}/onnx/model_quint8_avx2.onnx /model/model.onnx
+ADD --checksum=sha256:a9576e4dadfe7f78f071a1c00ba6902cc83ec6ed7e9b590ee974950bd4d54393 --chmod=444 ${MODEL}/tokenizer.json /model/tokenizer.json
 # Dependency integrity is checked in the build stage. The running app never installs packages.
 RUN python -m pip uninstall -y pip
+FROM apache/kafka-native@sha256:11fde816adf384402de9f3e57aeaf2c3722ba0671610247817688d07441714b4 AS broker
+FROM cgr.dev/chainguard/wolfi-base@sha256:046a67617955321254c25dcffa15f1e0d237249e244286edebf0e3a4ea526a22 AS release
+RUN apk add --no-cache python-3.12 libstdc++ libgcc ca-certificates-bundle tzdata zlib && \
+    mkdir -p /usr/local/bin && ln -sf /usr/bin/python3.12 /usr/local/bin/python && ln -sf /usr/bin/python3.12 /usr/local/bin/python3.12 && test -s /etc/ssl/certs/ca-certificates.crt
+WORKDIR /app
+ENV PYTHONPATH=/opt/packages PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 ENVIRONMENT=production DEBUG=false KAFKA_ENABLED=false OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 MALLOC_ARENA_MAX=2
+COPY --from=broker /opt/kafka/kafka.Kafka /opt/kafka/kafka.Kafka
+COPY --from=broker /etc/kafka/docker/*.yaml /opt/kafka/
+COPY --from=dependencies /usr/local/lib/python3.12/site-packages/ /opt/packages/
+COPY --from=dependencies /usr/local/bin/uvicorn /usr/local/bin/alembic /usr/local/bin/
+COPY --from=dependencies /model/ /opt/model/
 COPY backend/app ./app
 COPY backend/alembic ./alembic
 COPY backend/alembic.ini backend/release.py ./

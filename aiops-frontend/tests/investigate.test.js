@@ -75,3 +75,13 @@ test('model-off lookup answers the selected question from the same evidence', ()
   assert.match(ask('Any similar incidents?'), /No prior matches/)
   assert.match(ask('What is the weather?'), /No matching evidence/)
 })
+
+test('root service stays named when the affected list only contains callers', () => {
+  const incident = {
+    ...example.incident,
+    affected_services: [],
+    anomalies: [{ service_id: 'pay', detected_at: '2026-05-13T01:00:06Z', z_score: 3 }],
+  }
+  assert.equal(signals(incident)[0].name, 'payment-service')
+  assert.ok(handoff({ ...example, incident }).includes('+0s · payment-service'))
+})

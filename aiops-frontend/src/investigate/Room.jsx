@@ -302,6 +302,7 @@ function Investigation({ id, select, still, member }) {
   const rows = signals(d)
   const selected = rows.find((x) => x.id === current) || rows[0]
   const services = new Set(d.affected_services.map((s) => s.service_id))
+  if (d.root_cause_service_id) services.add(d.root_cause_service_id)
   const gap = rows.length > 1 ? elapsed(rows.at(-1).offset) : '—'
   function save() {
     const a = document.createElement('a')

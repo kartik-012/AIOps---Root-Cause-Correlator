@@ -15,6 +15,8 @@ export function signals(detail) {
   const names = new Map(
     detail.affected_services.map((s) => [s.service_id, s.service_name]),
   )
+  if (detail.root_cause_service_id && detail.root_cause_service_name)
+    names.set(detail.root_cause_service_id, detail.root_cause_service_name)
   const rows = detail.anomalies
     .map((a) => ({
       ...a,

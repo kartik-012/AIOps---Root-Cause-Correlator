@@ -315,3 +315,4 @@ class TelemetryConsumer(BaseKafkaConsumer):
                 await producer.publish_dlq(payload=value, reason=str(e))
             except Exception as dlq_err:
                 logger.error("Failed to route payload to DLQ: %s", dlq_err)
+            return False

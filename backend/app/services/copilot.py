@@ -44,6 +44,8 @@ def record_facts(db: Session, incident_id: UUID) -> list[Fact]:
                   f"Cause: {(detail.root_cause_type or 'unknown').replace('_',' ')}. "
                   f"Confidence: {score}. False positive flag: {'yes' if row.was_false_positive else 'no'}.")]
     names = {s.service_id: s.service_name for s in detail.affected_services}
+    if detail.root_cause_service_id and detail.root_cause_service_name:
+        names[detail.root_cause_service_id] = detail.root_cause_service_name
     # Use the same clock as the replay. Propagation order may differ from alert time.
     if detail.anomalies:
         start = detail.anomalies[0].detected_at

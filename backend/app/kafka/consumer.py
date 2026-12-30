@@ -70,8 +70,8 @@ class BaseKafkaConsumer(abc.ABC):
                 if not self._running:
                     break
                 try:
-                    await self.handle_message(msg.topic, msg.value)
-                    self.processed += 1
+                    if await self.handle_message(msg.topic, msg.value) is not False:
+                        self.processed += 1
                 except Exception as e:
                     logger.error(f"Error handling message from {msg.topic} in {self.__class__.__name__}: {e}")
         except Exception as e:

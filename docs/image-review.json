@@ -1,0 +1,213 @@
+{
+  "tool": "Trivy 0.77.0",
+  "scope": "Locally built Dockerfile.release. Recognized OS and Python packages and secrets. Excludes remote builder, native-code analysis, model and identity host.",
+  "commit": "c1cac887550d03cbb6584cc5e526d3c4bea8ff94",
+  "image": "sha256:c9d06b30c6e49c61f3c2b461c52eee2bd80d1db56a3aee0ac30031a7222e79ce",
+  "os": {
+    "Family": "wolfi",
+    "Name": "20230201"
+  },
+  "advisory_database": "2026-12-30T01:16:59.839126285Z",
+  "scan_timestamp": "2026-12-30T14:06:31.80578784Z",
+  "scanners": [
+    "vuln",
+    "secret"
+  ],
+  "ignore_unfixed": false,
+  "secrets": 0,
+  "package_counts": {
+    "CRITICAL": 0,
+    "HIGH": 0,
+    "MEDIUM": 0,
+    "LOW": 0,
+    "UNKNOWN": 0
+  },
+  "high_advisories": [],
+  "prior_high_advisories_detected": [],
+  "prior_high_advisories_absent": [
+    "CVE-2025-69720",
+    "CVE-2026-119373",
+    "CVE-2026-119374",
+    "CVE-2026-119379",
+    "CVE-2026-119586",
+    "CVE-2026-146838",
+    "CVE-2026-154739",
+    "CVE-2026-154740",
+    "CVE-2026-16742",
+    "CVE-2026-54369",
+    "CVE-2026-76642",
+    "CVE-2026-78408",
+    "CVE-2026-78409",
+    "CVE-2026-78410",
+    "CVE-2026-91094",
+    "CVE-2026-9538"
+  ],
+  "previous_scan": {
+    "tool": "Trivy 0.77.0",
+    "scope": "Local Docker release build",
+    "image": "sha256:91dc4e26a0ffc6a8cc37191c2f9823c322ec35da249ce5e8e110e8321fb881ce",
+    "os": {
+      "Family": "debian",
+      "Name": "13.8"
+    },
+    "advisory_database": "2026-12-30T01:16:59.839126285Z",
+    "secrets": 0,
+    "package_counts": {
+      "LOW": 71,
+      "HIGH": 53,
+      "MEDIUM": 80,
+      "UNKNOWN": 33
+    },
+    "high_advisories": [
+      {
+        "id": "CVE-2025-69720",
+        "packages": [
+          "libncursesw6",
+          "libtinfo6",
+          "ncurses-base",
+          "ncurses-bin"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-119373",
+        "packages": [
+          "libsqlite3-0"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-119374",
+        "packages": [
+          "libsqlite3-0"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-119379",
+        "packages": [
+          "libsqlite3-0"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-119586",
+        "packages": [
+          "libsqlite3-0"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-146838",
+        "packages": [
+          "libc-bin",
+          "libc6"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-154739",
+        "packages": [
+          "libsqlite3-0"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-154740",
+        "packages": [
+          "libsqlite3-0"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-16742",
+        "packages": [
+          "libsystemd0",
+          "libudev1"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-54369",
+        "packages": [
+          "libacl1"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-76642",
+        "packages": [
+          "bsdutils",
+          "libblkid1",
+          "liblastlog2-2",
+          "libmount1",
+          "libsmartcols1",
+          "libuuid1",
+          "login",
+          "mount",
+          "util-linux"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-78408",
+        "packages": [
+          "bsdutils",
+          "libblkid1",
+          "liblastlog2-2",
+          "libmount1",
+          "libsmartcols1",
+          "libuuid1",
+          "login",
+          "mount",
+          "util-linux"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-78409",
+        "packages": [
+          "bsdutils",
+          "libblkid1",
+          "liblastlog2-2",
+          "libmount1",
+          "libsmartcols1",
+          "libuuid1",
+          "login",
+          "mount",
+          "util-linux"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-78410",
+        "packages": [
+          "bsdutils",
+          "libblkid1",
+          "liblastlog2-2",
+          "libmount1",
+          "libsmartcols1",
+          "libuuid1",
+          "login",
+          "mount",
+          "util-linux"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-91094",
+        "packages": [
+          "dpkg"
+        ],
+        "fixed_version": null
+      },
+      {
+        "id": "CVE-2026-9538",
+        "packages": [
+          "perl-base"
+        ],
+        "fixed_version": null
+      }
+    ]
+  }
+}

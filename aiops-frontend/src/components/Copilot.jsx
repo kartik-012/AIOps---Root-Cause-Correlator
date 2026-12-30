@@ -23,6 +23,7 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
   const [result, setResult] = useState(null)
   const [last, setLast] = useState('')
   const [busy, setBusy] = useState(false)
+  const [draft, setDraft] = useState(true)
   const [fallback, setFallback] = useState(false)
   const [message, setMessage] = useState('')
   const request = useRef(null)
@@ -41,6 +42,7 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
   }, [])
   const disabled = !preview && (!incident || detail.simulated)
   const model = status?.configured && !fallback
+  const generating = model && draft && status.generator
   const cloud = model && !['local', 'semantic'].includes(status.provider)
 
   function lookup(q) {
@@ -63,14 +65,14 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
     }
     const controller = new AbortController()
     request.current = controller
-    const timer = setTimeout(() => controller.abort(), 48000)
+    const timer = setTimeout(() => controller.abort(), generating ? 105000 : 48000)
     setBusy(true)
     try {
       const res = await fetch(API_BASE + '/copilot/ask', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         signal: controller.signal,
-        body: JSON.stringify({ question: q, incident }),
+        body: JSON.stringify({ question: q, incident, generate: !!generating }),
       })
       if (!res.ok)
         throw Error(
@@ -103,7 +105,7 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
               : cloud
                 ? status.provider + ' · ' + status.model
                 : status.provider === 'semantic'
-                  ? 'On-server AI · ' + status.model
+                  ? generating ? status.generator + ' · AI draft' : 'On-server AI · ' + status.model
                   : 'Local AI · ' + status.model}
         </span>
         {status?.configured && (
@@ -121,6 +123,17 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
           </button>
         )}
       </div>
+      {model && status.generator && (
+        <div className="co-prompts" aria-label="Answer style">
+          {['AI draft', 'Exact evidence'].map((label, i) => (
+            <button type="button" disabled={busy} key={label}
+              aria-pressed={draft === (i === 0)}
+              onClick={() => { setDraft(i === 0); setLast(''); setResult(null); setMessage('') }}>
+              {label}
+            </button>
+          ))}
+        </div>
+      )}
       <div className="co-context">
         <Database size={14} />
         {preview
@@ -160,13 +173,15 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
             {busy ? (
               <p className="co-busy">
                 <LoaderCircle size={17} />
-                Reading incident evidence…{' '}
+                {generating ? 'Drafting from selected evidence… The model may take a minute to wake.' : 'Reading incident evidence…'}{' '}
                 <button onClick={() => request.current?.abort()}>Stop</button>
               </p>
             ) : shown ? (
               <div key={last}>
                 <small>
                   {message}{' '}
+                  {shown.fallback === 'generator_busy' ? 'Generator busy. ' :
+                    shown.fallback ? 'No verified draft. ' : ''}
                   {shown.local || shown.mode === 'lookup'
                     ? 'Evidence lookup'
                     : shown.mode === 'extractive'
@@ -174,6 +189,7 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
                       : 'AI draft · verify against sources'}
                 </small>
                 <p>{shown.answer}</p>
+                {shown.evidence && <div className="co-fact"><b>Original evidence</b><p>{shown.evidence}</p></div>}
                 {shown.local && preview && (
                   <button
                     className="co-jump"

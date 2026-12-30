@@ -28,6 +28,10 @@ def validate_release(settings):
         Fernet(settings.MFA_ENCRYPTION_KEY)
     if settings.AUTH_MODE != "password":
         issuer = urlsplit(settings.OIDC_ISSUER)
+        if settings.OIDC_END_SESSION:
+            end = urlsplit(settings.OIDC_END_SESSION)
+            if end.scheme != 'https' or end.netloc != issuer.netloc or end.fragment or end.query:
+                raise RuntimeError("Sign-out endpoint must use the issuer origin")
         if (
             settings.OIDC_MFA_ACR != settings.OIDC_MFA_ACR.strip()
             or not settings.protected

@@ -17,6 +17,9 @@ class Settings(BaseSettings):
     DEBUG: bool = True
     KAFKA_ENABLED: bool = True
     KAFKA_EMBEDDED: bool = False
+    KAFKA_JOURNAL: bool = False
+    GENERATION_URL: str = ''
+    GENERATION_KEY: str = ''
 
     # Detection engine defaults
     EWMA_ALPHA: float = 0.3
@@ -46,6 +49,7 @@ class Settings(BaseSettings):
     REPLICA_MODE: bool = False
     OIDC_CA_FILE: str = ""
     AUTH_MODE: Literal["password", "hybrid", "sso"] = "password"
+    OIDC_END_SESSION: str = ''
     OIDC_ISSUER: str = ""
     OIDC_CLIENT_ID: str = ""
     OIDC_CLIENT_SECRET: str = ""

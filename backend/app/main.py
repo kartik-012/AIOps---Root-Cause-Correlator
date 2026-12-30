@@ -44,6 +44,8 @@ async def lifespan(app: FastAPI):
             import asyncio
             from app.services.semantic import embed
             await asyncio.to_thread(embed, "startup")
+        if settings.KAFKA_JOURNAL and not (settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED and not settings.REPLICA_MODE):
+            raise RuntimeError("Kafka history requires a single embedded broker")
         if settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED:
             from app.kafka.embedded import broker
             app.state.broker = await stack.enter_async_context(broker())
@@ -116,6 +118,11 @@ async def services_lifespan(app: FastAPI):
             await producer.start()
             if settings.protected and producer.producer is None:
                 raise RuntimeError("Configured Kafka producer did not start")
+
+            if settings.KAFKA_JOURNAL:
+                from app.kafka.journal import Journal
+                producer.journal = Journal(producer.producer)
+                await producer.journal.restore()
 
             telemetry_consumer = TelemetryConsumer()
             audit_consumer = AuditConsumer()

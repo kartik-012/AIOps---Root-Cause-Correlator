@@ -2,6 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 from app.config import get_settings
+import asyncio
 from typing import List
 
 from ...kafka import get_kafka_producer, KafkaProducerService, get_kafka_config
@@ -21,8 +22,8 @@ async def publish_telemetry(
     """Publish a single telemetry event to Kafka."""
     if producer.producer:
         try:
-            await producer.publish_telemetry(event, require_ack=True)
-            return {"status": "published", "topic": get_kafka_config().TOPIC_TELEMETRY}
+            record = await producer.publish_telemetry(event, require_ack=True)
+            return {**({'record_id': record} if record else {}), "status": "published", "topic": get_kafka_config().TOPIC_TELEMETRY}
         except Exception:
             raise HTTPException(503, "Kafka did not confirm delivery") from None
     if get_settings().KAFKA_ENABLED:
@@ -59,7 +60,13 @@ async def get_status(request: Request):
     telemetry = getattr(state, "telemetry_consumer", None)
     audit = getattr(state, "audit_consumer", None)
     broker = getattr(state, "broker", None)
+    history = None
+    if producer.journal:
+        from app.kafka.journal import stats
+        history = await asyncio.to_thread(stats)
+        history.update(restored=producer.journal.restored, telemetry_skipped=telemetry.skipped)
     return {
+        "history": history,
         "producer_connected": producer.producer is not None and (broker is None or broker.returncode is None),
         "telemetry_processed": telemetry.processed if telemetry else 0,
         "telemetry_running": bool(telemetry and telemetry.running),

@@ -19,6 +19,7 @@ services:
       - {key: ALLOW_CHAOS, value: "false"}
       - {key: REPLICA_MODE, value: "false"}
       - {key: KAFKA_ENABLED, value: "true"}
+      - {key: KAFKA_JOURNAL, value: "true"}
       - {key: KAFKA_EMBEDDED, value: "true"}
       - {key: KAFKA_BOOTSTRAP_SERVERS, value: "127.0.0.1:9092"}
       - {key: COPILOT_PROVIDER, value: "semantic"}

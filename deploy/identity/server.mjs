@@ -17,6 +17,16 @@ const key = createPrivateKey({key:JSON.parse(process.env.SIGNING_JWK),format:'jw
 if (key.asymmetricKeyType !== 'rsa' || key.asymmetricKeyDetails.modulusLength < 2048)
   throw Error('Invalid issuer signing key')
 const clientId = 'aiops-workspace'
+const accounts = new Map([['reviewer', {subject:SUBJECT,secret:OTP_SECRET,salt:PASSWORD_SALT,digest:PASSWORD_DIGEST}]])
+const subjects = new Set([SUBJECT])
+for (const user of JSON.parse(process.env.ADDITIONAL_IDENTITIES || '[]')) {
+  if (!/^[a-z0-9_.-]{3,48}$/.test(user.username) || accounts.has(user.username) ||
+      !/^[a-zA-Z0-9_-]{24,128}$/.test(user.subject) || subjects.has(user.subject) ||
+      !/^[A-Z2-7]{32}$/.test(user.secret) || !/^[a-f0-9]{64}$/.test(user.digest) ||
+      !/^[a-zA-Z0-9_-]{24,128}$/.test(user.salt)) throw Error('Invalid additional identity')
+  accounts.set(user.username,user)
+  subjects.add(user.subject)
+}
 const provider = new Provider(issuer, {
   adapter: Adapter,
   clients: [{ client_id: clientId, client_secret: CLIENT_SECRET,
@@ -26,33 +36,44 @@ const provider = new Provider(issuer, {
   jwks: { keys: [{ ...key.export({format:'jwk'}), use:'sig', alg:'RS256' }] },
   claims: { openid: ['sub', 'amr'] },
   responseTypes: ['code'], scopes: ['openid'], pkce: { required: () => true },
-  features: { devInteractions: { enabled: false }, registration: { enabled: false } },
+  features: { devInteractions: { enabled: false }, registration: { enabled: false },
+    rpInitiatedLogout: {enabled:true,
+      async logoutSource(ctx, form) {
+        ctx.body = `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+          <title>Sign out · AIOps</title><style>body{background:#07131b;color:white;font:16px system-ui;text-align:center;margin:18vh auto;padding:24px}button{background:#9becdd;color:#102132;font:inherit;padding:12px 20px;margin:8px;border:none;border-radius:10px;cursor:pointer}</style>
+          <h1>End your SSO session?</h1><p>Sign out of the identity service too if you use a shared device.</p>
+          ${form}<button autofocus type="submit" form="op.logoutForm" value="yes" name="logout">End SSO session</button>
+          <button type="submit" form="op.logoutForm">Keep SSO active</button></html>`
+      },
+      async postLogoutSuccessSource(ctx) { ctx.redirect(WORKSPACE_ORIGIN+'/demo') }
+    } },
   cookies: { keys: [COOKIE_KEY], long: {secure:true}, short: {secure:true} },
   ttl: { Session: 900, Interaction: 300, AccessToken: 180, IdToken: 180, Grant: 900, AuthorizationCode: 60 },
   interactions: { url: (_, interaction) => '/signin/' + interaction.uid },
   async findAccount(_, sub) {
-    if (sub === SUBJECT) return {accountId: sub, async claims() { return {sub} }}
+    if (subjects.has(sub)) return {accountId: sub, async claims() { return {sub} }}
   },
 })
 provider.proxy = true
 const protocol = provider.callback()
-const otp = new TOTP({secret: OTP_SECRET})
 const form = readFileSync(new URL('signin.html', import.meta.url), 'utf8')
 const derive = promisify(scrypt)
 let checking = false
 
 async function authenticate(fields) {
   const now = Date.now()
-  if (checking || !(await attempt(SUBJECT))) return false
+  const account = accounts.get(fields.get('username'))
+  if (checking || !account || !(await attempt(account.subject))) return false
+  const otp = new TOTP({secret:account.secret})
   checking = true
   try {
-    const hash = await derive(fields.get('password') || '', PASSWORD_SALT, 32, {N:32768, maxmem:64*1024*1024})
+    const hash = await derive(fields.get('password') || '', account.salt, 32, {N:32768, maxmem:64*1024*1024})
     const token = fields.get('code') || ''
     const delta = /^\d{6}$/.test(token) ? otp.validate({token, timestamp:now, window:1}) : null
     const step = Math.floor(now / 30000) + delta
-    if (!timingSafeEqual(hash, Buffer.from(PASSWORD_DIGEST,'hex')) || fields.get('username') !== 'reviewer'
+    if (!timingSafeEqual(hash, Buffer.from(account.digest,'hex'))
         || delta === null) return false
-    return acceptStep(SUBJECT,step)
+    return await acceptStep(account.subject,step) ? account.subject : false
   } finally { checking = false }
 }
 
@@ -72,8 +93,8 @@ async function handler(req, res) {
   const {uid, prompt, params, session} = await provider.interactionDetails(req,res)
   if (req.url !== '/signin/' + uid || params.client_id !== clientId || params.scope !== 'openid')
     return res.writeHead(400).end()
-  if (prompt.name === 'consent' && session?.accountId === SUBJECT && req.method === 'GET') {
-    const grant = new provider.Grant({accountId:SUBJECT,clientId})
+  if (prompt.name === 'consent' && subjects.has(session?.accountId) && req.method === 'GET') {
+    const grant = new provider.Grant({accountId:session.accountId,clientId})
     grant.addOIDCScope('openid')
     return provider.interactionFinished(req,res,{consent:{grantId:await grant.save()}},{mergeWithLastSubmission:true})
   }
@@ -86,8 +107,9 @@ async function handler(req, res) {
       data += chunk
       if (data.length > 2048) return res.writeHead(413).end()
     }
-    if (await authenticate(new URLSearchParams(data))) {
-      return provider.interactionFinished(req,res,{login:{accountId:SUBJECT, amr:['pwd','otp','mfa']}},
+    const accountId = await authenticate(new URLSearchParams(data))
+    if (accountId) {
+      return provider.interactionFinished(req,res,{login:{accountId, amr:['pwd','otp','mfa']}},
         {mergeWithLastSubmission:false})
     }
   } else if (req.method !== 'GET') return res.writeHead(405).end()

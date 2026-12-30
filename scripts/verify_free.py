@@ -29,6 +29,15 @@ with TestClient(app,base_url=origin,headers={"Origin":origin}) as c:
     path="/api/v1/kafka/"
     status=c.get(path+"status").json()
     assert status["producer_connected"] and status["telemetry_running"] and status["audit_running"]
+    if os.environ["RECOVERY"] == "1":
+        for _ in range(120):
+            status=c.get(path+"status").json()
+            if status["history"]["telemetry_skipped"]==1 and status["telemetry_processed"]==1:
+                break
+            time.sleep(.1)
+        assert status["history"]["restored"]==2 and status["history"]["handled"]==2, status
+        assert status["history"]["pending"]==0 and status["telemetry_processed"]==1, status
+        print("Recovered unpublished telemetry, skipped previously handled record")
     assert c.post(path+"publish-telemetry",json=dict(service_id="payment-service",metric_type="latency",value=14)).json()["status"]=="published"
     for _ in range(100):
         if c.get(path+"status").json()["telemetry_processed"]>status["telemetry_processed"]:
@@ -36,6 +45,10 @@ with TestClient(app,base_url=origin,headers={"Origin":origin}) as c:
         time.sleep(.1)
     else:
         raise AssertionError("Telemetry never consumed")
+    if os.environ["RECOVERY"] == "0":
+        # Simulate losing the process after committing an event but before Kafka accepted it.
+        from app.kafka.journal import append
+        append("service.telemetry",dict(service_id="payment-service",metric_type="latency",value=18))
     print("Peak memory (bytes)",open("/sys/fs/cgroup/memory.peak").read())
     assert c.post("/api/v1/auth/logout").status_code==200
     assert c.get("/api/v1/incidents").status_code==401
@@ -74,9 +87,10 @@ else:
     raise AssertionError("Re-initialization must fail")
 """
         )
-        print(
-            docker(
+        for recovery in ("0","1"):
+            print(docker(
                 *common,
+                "-e", "RECOVERY="+recovery,
                 "--read-only",
                 "--tmpfs=/tmp:rw,noexec,nosuid,size=96m",
                 "--memory=512m",
@@ -114,8 +128,7 @@ for var in service["envVars"]:
     else:
         assert var["key"] in os.environ
 """ + CHECK
-            )
-        )
+            ))
 
 
 if __name__ == "__main__":

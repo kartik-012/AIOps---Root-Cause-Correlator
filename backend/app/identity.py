@@ -254,7 +254,11 @@ def sign_out(response, db, request, all_sessions=False, event=None):
 
 @router.post("/logout")
 def logout(request: Request, response: Response, db: DBSession):
-    return sign_out(response, db, request)
+    result = sign_out(response, db, request)
+    end = get_settings().OIDC_END_SESSION
+    if request.state.user.get("auth_method") == "sso" and end:
+        result["end_session"] = end
+    return result
 
 
 @router.post("/revoke")

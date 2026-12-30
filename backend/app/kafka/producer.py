@@ -27,6 +27,7 @@ class KafkaProducerService:
             return
         self.config = config or get_kafka_config()
         self.producer = None
+        self.journal = None
         self._initialized = True
         
     async def start(self):
@@ -44,6 +45,7 @@ class KafkaProducerService:
 
     async def stop(self):
         """Stop the Kafka producer and clear reference."""
+        self.journal = None
         if self.producer:
             try:
                 await self.producer.stop()
@@ -63,6 +65,8 @@ class KafkaProducerService:
             return
             
         try:
+            if self.journal:
+                return await self.journal.publish(topic, event.model_dump(mode="json"))
             await self.producer.send_and_wait(topic, event.model_dump())
             logger.debug(f"Published event to {topic}")
         except Exception as e:
@@ -71,7 +75,7 @@ class KafkaProducerService:
             logger.error(f"Error publishing event to {topic}: {e}")
 
     async def publish_telemetry(self, event: TelemetryEvent, *, require_ack=False):
-        await self._publish(self.config.TOPIC_TELEMETRY, event, require_ack=require_ack)
+        return await self._publish(self.config.TOPIC_TELEMETRY, event, require_ack=require_ack)
 
     async def publish_incident(self, event: IncidentEvent):
         topic = self.config.TOPIC_INCIDENT_DETECTED if event.event_type == "detected" else self.config.TOPIC_INCIDENT_UPDATED
@@ -95,6 +99,8 @@ class KafkaProducerService:
             "failed_at": datetime.now(timezone.utc).isoformat(),
         }
         try:
+            if self.journal:
+                return await self.journal.publish(self.config.TOPIC_TELEMETRY_DLQ, dlq_payload)
             await self.producer.send_and_wait(self.config.TOPIC_TELEMETRY_DLQ, dlq_payload)
             logger.warning(f"Routed poisoned message to DLQ: {reason}")
         except Exception as e:

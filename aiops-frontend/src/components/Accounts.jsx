@@ -346,8 +346,9 @@ export function AccountButton() {
   }
   async function logout() {
     try {
-      await auth('logout', 'POST')
+      const result = await auth('logout', 'POST')
       done(null)
+      if (result.end_session) window.location.assign(result.end_session)
     } catch (err) {
       say(err.message)
     }

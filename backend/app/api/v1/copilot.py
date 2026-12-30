@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.config import get_settings
 from app.dependencies import DBSession
 from app.security import verify_operator_access, MutationRateLimiter
+from app.services import generation
 from app.services.copilot import REPLAY, infer, record_facts, provider, InferenceUnavailable
 
 
@@ -44,6 +45,7 @@ async def local_ready(model):
 class Question(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     incident: UUID | Literal["INC-4821"]
+    generate: bool = True
     question: str = Field(min_length=3,max_length=420)
 
     @field_validator("question")
@@ -63,7 +65,10 @@ async def copilot_status():
             raise InferenceUnavailable()
     except (InferenceUnavailable, httpx.HTTPError, KeyError, ValueError, TypeError):
         return {"configured":False,"provider":"off"}
-    return {"configured":True,"provider":settings.COPILOT_PROVIDER,"model":model}
+    result = {"configured":True,"provider":settings.COPILOT_PROVIDER,"model":model}
+    if generation.enabled(settings):
+        result["generator"] = generation.MODEL
+    return result
 
 
 @router.post("/copilot/ask")
@@ -85,8 +90,10 @@ async def ask(payload: Question, request: Request, db: DBSession, _operator=Depe
             if not facts:
                 raise HTTPException(404, "No stored incident with that ID")
             result = await infer(get_settings(),facts,payload.question,preview)
-            return {**result,"incident":str(payload.incident),"simulated":preview}
         except SQLAlchemyError:
             raise HTTPException(503,"Incident evidence unavailable") from None
         except InferenceUnavailable:
             raise HTTPException(503,"No verified model response. Review the incident evidence.") from None
+    if payload.generate and generation.enabled(get_settings()):
+        result = await generation.generate(get_settings(), facts, result)
+    return {**result,"incident":str(payload.incident),"simulated":preview}

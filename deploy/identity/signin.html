@@ -1,0 +1,19 @@
+<!DOCTYPE html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Workspace sign-in · AIOps</title>
+<style>
+*{box-sizing:border-box}body{background:radial-gradient(ellipse at 15% 0%,#143655,transparent 65%),#070e19;color:#eef7ff;font:16px system-ui;margin:0;display:grid;min-height:100svh;place-items:center}
+main{width:min(440px,93vw);border:1px solid #2a465f;border-radius:22px;background:#0b1626;padding:clamp(24px,6vw,44px);box-shadow:0 32px 80px #0005}
+b{letter-spacing:.17em;color:#6debd8;font-size:12px}h1{letter-spacing:-.04em;margin-bottom:0}p{color:#b3c8db;line-height:1.5;font-size:14px}
+label{display:block;font-size:14px;margin:20px 0}input,button{display:block;width:100%;font:inherit;border-radius:9px;padding:13px;border:1px solid #375267;background:#07111f;color:white;margin-top:8px}
+button{background:#6debd8;color:#062021;cursor:pointer;font-weight:700}input:focus,button:focus{outline:2px solid #8bcaff}strong{color:#ffb5ab;font-size:14px}
+</style>
+<main><b>AIOPS / IDENTITY</b><h1>Workspace sign-in</h1>
+<p>Sign in for read-only access to the investigation workspace. Use your SSO credentials here.</p>
+<strong role="alert"><!--feedback--></strong>
+<form method="post">
+<label>Username<input name="username" autocomplete="username" required></label>
+<label>Password<input name="password" type="password" autocomplete="current-password" required></label>
+<label>Authenticator code<input name="code" inputmode="numeric" pattern="[0-9]{6}" maxlength="6" autocomplete="one-time-code" required></label>
+<button>Continue to AIOps →</button></form>
+<p>On a shared device, use a private window and close it after signing out. SSO lasts 15 minutes.</p></main></html>

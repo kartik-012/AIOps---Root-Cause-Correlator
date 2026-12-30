@@ -1,0 +1,7 @@
+{
+  "name": "aiops-demo-identity",
+  "private": true,
+  "type": "module",
+  "scripts": {"start": "node server.mjs"},
+  "dependencies": {"oidc-provider": "9.16.4", "otpauth": "9.4.1"}
+}

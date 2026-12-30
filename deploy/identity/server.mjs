@@ -1,5 +1,6 @@
+import {Adapter, ready, attempt, acceptStep} from './store.mjs'
 import http from 'node:http'
-import { scrypt, timingSafeEqual, generateKeyPairSync } from 'node:crypto'
+import { scrypt, timingSafeEqual, createPrivateKey } from 'node:crypto'
 import { promisify } from 'node:util'
 import { Provider } from 'oidc-provider'
 import { TOTP } from 'otpauth'
@@ -11,15 +12,18 @@ if (![issuer, WORKSPACE_ORIGIN].every(value => /^https:\/\/[a-z0-9.-]+$/.test(va
     || [CLIENT_SECRET, COOKIE_KEY, SUBJECT, OTP_SECRET, PASSWORD_DIGEST, PASSWORD_SALT]
       .some(value => !value || value.length < 24)) throw Error('Identity configuration incomplete')
 
-// The demo issuer owns one short-lived session store. Keys and grants expire on restart.
-const key = generateKeyPairSync('rsa', { modulusLength: 2048 }).privateKey.export({format:'jwk'})
+await ready()
+const key = createPrivateKey({key:JSON.parse(process.env.SIGNING_JWK),format:'jwk'})
+if (key.asymmetricKeyType !== 'rsa' || key.asymmetricKeyDetails.modulusLength < 2048)
+  throw Error('Invalid issuer signing key')
 const clientId = 'aiops-workspace'
 const provider = new Provider(issuer, {
+  adapter: Adapter,
   clients: [{ client_id: clientId, client_secret: CLIENT_SECRET,
     redirect_uris: [WORKSPACE_ORIGIN + '/api/v1/auth/oidc/callback'],
     grant_types: ['authorization_code'], response_types: ['code'],
     token_endpoint_auth_method: 'client_secret_basic', id_token_signed_response_alg:'RS256' }],
-  jwks: { keys: [{ ...key, use:'sig', alg:'RS256' }] },
+  jwks: { keys: [{ ...key.export({format:'jwk'}), use:'sig', alg:'RS256' }] },
   claims: { openid: ['sub', 'amr'] },
   responseTypes: ['code'], scopes: ['openid'], pkce: { required: () => true },
   features: { devInteractions: { enabled: false }, registration: { enabled: false } },
@@ -35,13 +39,11 @@ const protocol = provider.callback()
 const otp = new TOTP({secret: OTP_SECRET})
 const form = readFileSync(new URL('signin.html', import.meta.url), 'utf8')
 const derive = promisify(scrypt)
-let lastStep = -1, attempts = [], checking = false
+let checking = false
 
 async function authenticate(fields) {
   const now = Date.now()
-  attempts = attempts.filter(t => t > now - 60000)
-  if (checking || attempts.length >= 8) return false
-  attempts.push(now)
+  if (checking || !(await attempt(SUBJECT))) return false
   checking = true
   try {
     const hash = await derive(fields.get('password') || '', PASSWORD_SALT, 32, {N:32768, maxmem:64*1024*1024})
@@ -49,9 +51,8 @@ async function authenticate(fields) {
     const delta = /^\d{6}$/.test(token) ? otp.validate({token, timestamp:now, window:1}) : null
     const step = Math.floor(now / 30000) + delta
     if (!timingSafeEqual(hash, Buffer.from(PASSWORD_DIGEST,'hex')) || fields.get('username') !== 'reviewer'
-        || delta === null || step <= lastStep) return false
-    lastStep = step
-    return true
+        || delta === null) return false
+    return acceptStep(SUBJECT,step)
   } finally { checking = false }
 }
 

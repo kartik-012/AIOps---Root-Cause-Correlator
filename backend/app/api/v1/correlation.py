@@ -9,13 +9,14 @@ from datetime import datetime, timezone
 import logging
 import uuid
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from fastapi.concurrency import run_in_threadpool
 from pydantic import BaseModel, Field
 from sqlalchemy import select, update
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.config import get_settings
 from app.dependencies import DBSession
 from app.graph.dependency_graph import DependencyGraph
 from app.engines.correlation_engine import (
@@ -174,6 +175,7 @@ def _persist_correlated_incident_sync(
 
     try:
         db_incident = Incident(
+            environment=get_settings().ENVIRONMENT,
             timestamp_start=inc.timestamp_start,
             root_cause_service_id=root_svc_uuid,
             root_cause_type=inc.root_cause_type,
@@ -221,6 +223,8 @@ def _persist_correlated_incident_sync(
         return inc_id, root_svc_uuid, affected_names
     except SQLAlchemyError as exc:
         db.rollback()
+        if get_settings().protected or get_settings().ENVIRONMENT == "interview":
+            raise HTTPException(503, "Incident could not be stored") from None
         logger.warning("Failed to persist correlated incident: %s", exc)
         affected_names = [
             aff.service_name
@@ -304,20 +308,25 @@ async def run_correlation(db: DBSession):
     correlated = await run_in_threadpool(_fetch_unclustered_and_correlate_sync, db)
 
     if correlated is None:
+        if get_settings().protected or get_settings().ENVIRONMENT == "interview":
+            raise HTTPException(503, "Correlation database unavailable")
         mock_id = uuid.uuid4()
         now = datetime.now(timezone.utc)
         await broadcast_event({
             "type": "incident_correlated",
             "incident_id": str(mock_id),
+            "simulated": True,
             "root_cause_service": "payment-service",
             "confidence": 0.94,
             "root_cause_type": "db_connection_exhaustion",
             "affected_services": ["order-service", "api-gateway"],
         })
         return CorrelationRunResponse(
+            simulated=True,
             incidents=[
                 IncidentSummary(
                     incident_id=mock_id,
+                    simulated=True,
                     root_cause_service="Payment Service",
                     root_cause_service_id=uuid.UUID("00000000-0000-0000-0000-000000000006"),
                     root_cause_type="db_connection_exhaustion",
@@ -411,11 +420,16 @@ def get_incident(incident_id: uuid.UUID, db: DBSession):
         if detail is not None:
             return detail
     except SQLAlchemyError as exc:
+        if get_settings().protected:
+            raise HTTPException(503,"Incident store unavailable") from None
         logger.warning("Database error in get_incident(%s): %s", incident_id, exc)
+    if get_settings().protected:
+        raise HTTPException(404,"Incident not found")
 
     # Resilient fallback incident detail when DB is offline
     return IncidentDetail(
         id=incident_id,
+        simulated=True,
         timestamp_start=datetime.now(timezone.utc),
         timestamp_end=None,
         root_cause_service_id=uuid.UUID("c1a10001-0000-0000-0000-000000000006"),

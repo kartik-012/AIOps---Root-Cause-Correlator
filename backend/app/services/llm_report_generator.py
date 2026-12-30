@@ -26,7 +26,12 @@ from app.config import get_settings
 
 logger = logging.getLogger(__name__)
 
-PROMPT_VERSION = "rca-grounded-v1.2"
+PROMPT_VERSION = "rca-grounded-v1.3"
+
+
+def _utc(value: datetime) -> datetime:
+    """Older PostgreSQL and SQLite columns store UTC without an offset."""
+    return value.replace(tzinfo=timezone.utc) if value.tzinfo is None else value.astimezone(timezone.utc)
 
 
 @dataclass
@@ -183,12 +188,12 @@ class LLMReportGenerator:
     ) -> float:
         """Compute actual Mean Time To Detect (MTTD) in seconds from incident timestamps."""
         if timestamp_start and timestamp_detected:
-            delta = (timestamp_detected - timestamp_start).total_seconds()
+            delta = (_utc(timestamp_detected) - _utc(timestamp_start)).total_seconds()
             if 0.0 < delta < 86400.0:
                 return round(delta, 2)
 
         if anomalies and len(anomalies) >= 2:
-            sorted_ts = sorted(a.detected_at for a in anomalies if a.detected_at)
+            sorted_ts = sorted(_utc(a.detected_at) for a in anomalies if a.detected_at)
             if len(sorted_ts) >= 2:
                 span = (sorted_ts[-1] - sorted_ts[0]).total_seconds()
                 if span > 0:
@@ -339,19 +344,28 @@ class LLMReportGenerator:
         total_revenue_weight: float | None = None,
     ) -> dict[str, Any]:
         """Generate an evidence-grounded post-mortem with explicit provenance and grounding verification."""
-        ts = timestamp_start or datetime.now(timezone.utc)
-        if ts.tzinfo is None:
-            ts = ts.replace(tzinfo=timezone.utc)
-
+        sample = timestamp_start is None
+        ts = _utc(timestamp_start or datetime.now(timezone.utc))
+        window_known = duration_minutes is not None or bool(timestamp_end and timestamp_start)
         if duration_minutes is None:
             if timestamp_end and timestamp_start:
-                diff_m = int(round((timestamp_end - timestamp_start).total_seconds() / 60.0))
+                diff_m = int(round((_utc(timestamp_end) - ts).total_seconds() / 60.0))
                 duration_minutes = max(diff_m, 1)
-            else:
+            elif sample:
                 duration_minutes = 14
+            else:
+                duration_minutes = max(1, int((datetime.now(timezone.utc) - ts).total_seconds() / 60))
 
-        mttd_sec = self.compute_mttd_seconds(ts, timestamp_detected, anomalies)
-        mttd_str = f"{mttd_sec:.2f}s"
+        if sample:
+            mttd_sec = self.compute_mttd_seconds(ts, timestamp_detected, anomalies)
+        else:
+            delta = (_utc(timestamp_detected) - ts).total_seconds() if timestamp_detected else None
+            mttd_sec = round(delta, 2) if delta is not None and delta >= 0 else None
+        mttd_str = f"{mttd_sec:.2f}s" if mttd_sec is not None else "Unknown"
+        window_label = "Incident window" if window_known else ("Example window" if sample else "Elapsed estimate, open incident")
+        severity = max((a.severity.lower() for a in anomalies or []),
+                       key=lambda value: {"low":1, "medium":2, "high":3, "critical":4}.get(value, 0),
+                       default="unknown")
 
         total_services_count = len(affected_services) + 1
         _, financial_est = self.compute_financial_exposure(
@@ -388,26 +402,27 @@ class LLMReportGenerator:
             elif c["type"] == "topology_causality":
                 callers_str = ", ".join(c["upstream_impacted_callers"]) if c["upstream_impacted_callers"] else "none"
                 evidence_bullets.append(
-                    f"* **[{c['citation_id']}]** NetworkX DAG verification: `{c['service']}` had "
-                    f"`0` anomalous downstream dependencies; upstream callers impacted: `{callers_str}`"
+                    f"* **[{c['citation_id']}]** Suspected source `{c['service']}`. "
+                    f"Recorded callers include `{callers_str}`."
                 )
         evidence_section_md = "\n".join(evidence_bullets)
 
         deterministic_markdown = f"""# 📄 INCIDENT POST-MORTEM REPORT
+{("Training example · illustrative metrics" if sample else window_label)}
 **Incident ID:** `{incident_id}`  
 **Date & Time:** {date_str}  
-**Severity Level:** P1 (Critical Outage)  
+**Highest recorded severity** {severity}
 **Root Cause Isolation:** `{root_cause_service}`  
-**Confidence Score:** {conf_pct}% (Graph-Theoretic & EWMA Verified)  
+**Correlation confidence** {conf_pct}%
 **Synthesis Engine:** Deterministic Evidence Synthesizer (`{PROMPT_VERSION}`)  
 
 ---
 
 ## 1. Executive Summary
-On {date_str}, an anomaly cascade originated within **`{root_cause_service}`** due to **{readable_type}** (`[EVID-1]`). 
-Degraded telemetry propagated upstream across dependent callers (**{', '.join(affected_services) if affected_services else 'isolated to origin node'}**), resulting in a computed business impact score of **{impact_score} / 100** and an estimated revenue exposure of **{financial_est}** over **{duration_minutes} minutes**.
+On {date_str}, the correlation engine identified a possible origin in **`{root_cause_service}`** due to **{readable_type}** (`[EVID-1]`).
+Degraded telemetry propagated upstream across dependent callers (**{', '.join(affected_services) if affected_services else 'isolated to origin node'}**), resulting in a computed business impact score of **{impact_score}** and an estimated revenue exposure of **{financial_est}** over **{duration_minutes} minutes**.
 
-The **AIOps Root Cause Correlator** isolated the originating microservice in **{mttd_str}**, suppressing secondary symptom alerts.
+Time from the incident start to record creation was **{mttd_str}**.
 
 ---
 
@@ -424,10 +439,10 @@ The **AIOps Root Cause Correlator** isolated the originating microservice in **{
 ## 3. Impact & Recovery Metrics
 | Metric | Value | Verification Source |
 |---|---|---|
-| **Mean Time to Detect (MTTD)** | {mttd_sec:.2f} seconds | Timestamp Delta (`[EVID-1]`) |
-| **Outage Duration / MTTR** | {duration_minutes} minutes | Incident Window |
+| **Time to record** | {mttd_str} | Incident timestamps |
+| **Duration** | {duration_minutes} minutes | {window_label} |
 | **Services Impacted** | {total_services_count} | `incident_affected_services` |
-| **Business Impact Score** | {impact_score} / 100 | Revenue-Weighted Graph Reach |
+| **Business Impact Score** | {impact_score} | Revenue-Weighted Graph Reach |
 | **Estimated Revenue Exposure** | {financial_est} | $\\sum w_i \\times \\Delta t \\times \\text{{rate}}$ |
 
 ---
@@ -465,8 +480,8 @@ The **AIOps Root Cause Correlator** isolated the originating microservice in **{
                 f"Root Cause Type: {readable_type}\n"
                 f"Confidence: {conf_pct}%\n"
                 f"Affected Upstream Services: {affected_services}\n"
-                f"Computed MTTD: {mttd_str}\n"
-                f"Duration Minutes: {duration_minutes}\n"
+                f"Time from incident start to record creation: {mttd_str}\n"
+                f"Duration Minutes: {duration_minutes} ({window_label})\n"
                 f"Financial Exposure: {financial_est}\n"
                 f"Verified Citations: {citations}\n\n"
                 "Write a concise 4-section Markdown post-mortem report (Executive Summary, "
@@ -512,6 +527,8 @@ The **AIOps Root Cause Correlator** isolated the originating microservice in **{
             "financial_exposure": financial_est,
             "mttd": mttd_str,
             "mttd_seconds": mttd_sec,
-            "mttr": f"{duration_minutes}m",
+            "mttr": f"{duration_minutes}m" if window_known or sample else "Open",
+            "duration_basis": window_label,
+            "simulated": sample,
         }
 

@@ -4,18 +4,36 @@ from typing import Annotated
 
 from fastapi import Depends
 from sqlalchemy import create_engine
+from sqlalchemy.engine import make_url
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.config import Settings, get_settings
+
+
+def postgres_options(settings: Settings) -> dict:
+    """Let libpq choose a writable server. Never replay transactions after a disconnect."""
+    if not settings.DATABASE_URL.startswith("postgresql"):
+        return {}
+    options = dict(connect_timeout=4, options="-c statement_timeout=15000 -c lock_timeout=5000")
+    if settings.protected or settings.DATABASE_STANDBY_HOST:
+        options["target_session_attrs"] = "read-write"
+    if settings.DATABASE_STANDBY_HOST:
+        url = make_url(settings.DATABASE_URL)
+        options["host"] = f"{url.host},{settings.DATABASE_STANDBY_HOST}"
+    return options
 
 
 def _build_engine(settings: Settings):
     """Create SQLAlchemy engine from settings."""
     return create_engine(
         settings.DATABASE_URL,
+        hide_parameters=True,
         pool_pre_ping=True,
-        pool_size=10,
-        max_overflow=20,
+        pool_size=5,
+        max_overflow=5,
+        pool_timeout=5,
+        pool_recycle=900,
+        connect_args=postgres_options(settings),
     )
 
 

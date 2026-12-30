@@ -541,35 +541,37 @@ class EvaluationRunner:
         )
 
     @staticmethod
-    def benchmark_100_node_graph_latency(iterations: int = 25) -> dict[str, float]:
-        """Measure wall-clock correlation latency (perf_counter_ns) on a 100-node microservice topology.
-
-        Constructs a realistic 5-tier 100-service topology (Edge -> API -> Domain -> Data -> Storage)
-        with a 15-service cascading anomaly storm and reports p50, p95, and p99 compute latency in ms.
-        """
-        services = [
-            {"id": f"svc-tier{i // 20}-node{i}", "tier": f"tier_{i // 20}", "revenue_weight": round(1.0 - (i / 150.0), 2)}
-            for i in range(100)
-        ]
+    def benchmark_100_node_graph_latency(iterations: int = 25, num_nodes: int = 100) -> dict[str, float]:
+        """Measure correlation on a five-tier graph with one cascading chain."""
+        count = min(500, max(10, num_nodes))
+        width, remainder = divmod(count, 5)
+        tiers = []
+        services = []
+        for level in range(5):
+            tier = []
+            for _ in range(width + int(level < remainder)):
+                i = len(services)
+                name = f"svc-tier{level}-node{i}"
+                tier.append(name)
+                services.append({"id": name, "tier": f"tier_{level}",
+                                 "revenue_weight": round(1.0 - i / (count * 1.5), 2)})
+            tiers.append(tier)
         edges = []
-        for i in range(80):
-            # Connect each node in tiers 0..3 to two downstream dependencies in the next tier
-            target_a = ((i // 20) + 1) * 20 + (i % 20)
-            target_b = ((i // 20) + 1) * 20 + ((i + 1) % 20)
-            edges.append({"source": f"svc-tier{i // 20}-node{i}", "target": f"svc-tier{(i // 20) + 1}-node{target_a % 20 + ((i // 20) + 1) * 20}"})
-            edges.append({"source": f"svc-tier{i // 20}-node{i}", "target": f"svc-tier{(i // 20) + 1}-node{target_b % 20 + ((i // 20) + 1) * 20}"})
+        for callers, callees in zip(tiers, tiers[1:]):
+            for index, caller in enumerate(callers):
+                for offset in (0, 1):
+                    edges.append({"source": caller, "target": callees[(index + offset) % len(callees)]})
 
         dep_graph = DependencyGraph.from_nodes_and_edges(services, edges)
         corr_engine = CorrelationEngine(dep_graph)
 
         t0 = datetime(2026, 8, 25, 12, 0, 0, tzinfo=timezone.utc)
-        # Create a 5-hop cascading anomaly chain ending at deep leaf svc-tier4-node80
         chain_nodes = [
-            ("svc-tier4-node80", 0, 8.5, "critical"),
-            ("svc-tier3-node60", 2, 6.2, "high"),
-            ("svc-tier2-node40", 5, 5.1, "high"),
-            ("svc-tier1-node20", 8, 4.3, "medium"),
-            ("svc-tier0-node0", 11, 3.8, "medium"),
+            (tiers[4][0], 0, 8.5, "critical"),
+            (tiers[3][0], 2, 6.2, "high"),
+            (tiers[2][0], 5, 5.1, "high"),
+            (tiers[1][0], 8, 4.3, "medium"),
+            (tiers[0][0], 11, 3.8, "medium"),
         ]
         anomalies = [
             AnomalyEvent(
@@ -587,7 +589,8 @@ class EvaluationRunner:
             ns_start = time.perf_counter_ns()
             incidents = corr_engine.correlate(anomalies)
             ns_elapsed = time.perf_counter_ns() - ns_start
-            assert incidents and incidents[0].root_cause_service_id == "svc-tier4-node80"
+            if not incidents or incidents[0].root_cause_service_id != tiers[4][0]:
+                raise RuntimeError("Incorrect root cause during graph benchmark")
             latencies_ms.append(ns_elapsed / 1_000_000.0)
 
         sorted_ms = sorted(latencies_ms)
@@ -596,7 +599,7 @@ class EvaluationRunner:
         p95 = sorted_ms[min(int(math.ceil(0.95 * n)) - 1, n - 1)]
         p99 = sorted_ms[min(int(math.ceil(0.99 * n)) - 1, n - 1)]
         return {
-            "nodes": 100,
+            "nodes": count,
             "edges": len(edges),
             "iterations": n,
             "mean_ms": round(sum(sorted_ms) / n, 3),

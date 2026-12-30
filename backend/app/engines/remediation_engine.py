@@ -6,8 +6,10 @@ Supports approval gating, Kafka audit event emission, and execution tracking.
 
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
-from typing import Optional, Dict, Any, List
+from typing import Optional, Dict, Any, List, Awaitable, Callable
 import logging
+import hmac
+from app.config import get_settings
 import uuid
 
 from app.kafka import get_kafka_producer
@@ -195,7 +197,10 @@ class ThompsonSamplingRunbookBandit:
 class RemediationEngine:
     """Manages remediation proposals, human approvals, closed-loop gRPC execution, and event tracking."""
 
-    def __init__(self, state_manager: Any | None = None):
+    def __init__(
+        self, state_manager: Any | None = None, *, before_canary: Callable[[], Awaitable[None]] | None = None
+    ):
+        self.before_canary = before_canary
         self._plans: Dict[str, RemediationPlan] = {}
         self._state_manager = state_manager
         self.bandit = ThompsonSamplingRunbookBandit()
@@ -216,7 +221,7 @@ class RemediationEngine:
             },
         )
 
-        plan_id = f"rem-{uuid.uuid4().hex[:8]}"
+        plan_id = f"rem-{uuid.uuid4().hex}" if get_settings().REPLICA_MODE else f"rem-{uuid.uuid4().hex[:8]}"
         plan = RemediationPlan(
             plan_id=plan_id,
             incident_id=str(incident_id),
@@ -395,6 +400,8 @@ class RemediationEngine:
         if not plan:
             raise ValueError(f"Remediation plan {plan_id} not found")
 
+        if self.before_canary is not None:
+            await self.before_canary()
         plan.is_canary = True
         effective_canary_percent = max(1, min(100, int(canary_percent)))
         plan.canary_percentage = effective_canary_percent
@@ -488,9 +495,8 @@ class RemediationEngine:
     @staticmethod
     def _compute_hmac_token(session_id: str, incident_id: str, nonce: str) -> str:
         import hashlib
-        import hmac
 
-        secret = b"aiops-sre-governance-hmac-secret-2026"
+        secret = get_settings().SECRET_KEY.encode()
         msg = f"{session_id}:{incident_id}:{nonce}".encode("utf-8")
         return hmac.new(secret, msg, hashlib.sha256).hexdigest()
 
@@ -508,7 +514,7 @@ class RemediationEngine:
         """
         store = self._ensure_governance_store()
         plan = self.generate_plan(incident_id, root_cause_type, target_service)
-        session_id = f"gov-{uuid.uuid4().hex[:8]}"
+        session_id = f"gov-{uuid.uuid4().hex}"
         nonce = uuid.uuid4().hex[:12]
         token = self._compute_hmac_token(session_id, incident_id, nonce)
         now = datetime.now(timezone.utc)
@@ -564,7 +570,7 @@ class RemediationEngine:
             raise ValueError(f"Governance session {session_id} not found")
 
         expected = self._compute_hmac_token(session_id, session["incident_id"], session["nonce"])
-        if token != expected:
+        if not hmac.compare_digest(token.encode(), expected.encode()):
             raise ValueError("Invalid HMAC-SHA256 magic-link signature")
 
         session["status"] = "ADMIN_INVESTIGATING_TIMER_PAUSED"
@@ -629,7 +635,7 @@ class RemediationEngine:
             raise ValueError("Magic-link nonce already consumed (Replay Attack Blocked)")
 
         expected = self._compute_hmac_token(session_id, session["incident_id"], session["nonce"])
-        if token != expected:
+        if not hmac.compare_digest(token.encode(), expected.encode()):
             raise ValueError("Invalid HMAC-SHA256 magic-link signature")
 
         session["nonce_used"] = True
@@ -696,6 +702,9 @@ _remediation_engine = RemediationEngine()
 
 # Singleton factory accessor for the global RemediationEngine instance
 def get_remediation_engine() -> RemediationEngine:
+    if get_settings().REPLICA_MODE:
+        from app.services.replicas import CoordinatedEngine
+        return CoordinatedEngine(_remediation_engine)
     return _remediation_engine
 
 

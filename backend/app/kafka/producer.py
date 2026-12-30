@@ -54,6 +54,9 @@ class KafkaProducerService:
     async def _publish(self, topic: str, event: BaseModel):
         """Internal method to publish a Pydantic model to a topic."""
         if not self.producer:
+            from app.config import get_settings
+            if not get_settings().KAFKA_ENABLED:
+                return
             logger.warning(f"Cannot publish to {topic}: Producer is not started or failed to initialize.")
             return
             

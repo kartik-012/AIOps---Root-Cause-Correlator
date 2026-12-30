@@ -10,6 +10,7 @@ import httpx
 
 from app.grpc_services.diagnostic_client import DiagnosticClient
 from app.security import verify_operator_access
+from app.config import get_settings
 
 GRPC_TARGET = os.getenv("GRPC_DIAGNOSTIC_TARGET", "localhost:50051")
 INTERNAL_SIM_API = os.getenv("INTERNAL_SIM_API", "http://localhost:8000")
@@ -56,6 +57,9 @@ async def get_all_services_health():
                 "active_alerts": health.active_alerts,
             }
         else:
+            if get_settings().protected:
+                results[svc] = {"status": "UNAVAILABLE"}
+                continue
             results[svc] = DEFAULT_HEALTH.get(
                 svc,
                 {"status": "HEALTHY", "cpu": 20.0, "memory": 30.0, "error_rate": 0.0, "p95_latency_ms": 15.0, "active_connections": 50, "active_alerts": 0}
@@ -92,6 +96,8 @@ async def inject_fault(
     _operator: str = Depends(verify_operator_access),
 ):
     """Inject a fault into the simulated gRPC diagnostic service."""
+    if get_settings().protected and not get_settings().ALLOW_CHAOS:
+        raise HTTPException(403, "Training mutations disabled")
     async with httpx.AsyncClient(timeout=5.0) as client:
         try:
             resp = await client.post(
@@ -109,6 +115,8 @@ async def restore_health(
     _operator: str = Depends(verify_operator_access),
 ):
     """Restore a simulated service to healthy state."""
+    if get_settings().protected and not get_settings().ALLOW_CHAOS:
+        raise HTTPException(403, "Training mutations disabled")
     async with httpx.AsyncClient(timeout=5.0) as client:
         try:
             resp = await client.post(
@@ -130,7 +138,7 @@ async def get_ebpf_kernel_probes(
 
     engine = EbpfKernelProbeEngine()
     report = engine.inspect_service_kernel_probes(service_id=service_id, fault_type=fault_type)
-    return report.to_dict()
+    return {**report.to_dict(), "simulated": True}
 
 
 @router.post("/diagnostics/otlp/v1/traces")
@@ -145,5 +153,5 @@ async def ingest_otlp_traces(payload: dict | None = None):
 
     receiver = OtlpTraceReceiver()
     effective_payload = payload if (payload and payload.get("resourceSpans")) else receiver.build_sample_otlp_payload()
-    return receiver.ingest_otlp_json(effective_payload)
+    return {**receiver.ingest_otlp_json(effective_payload), "simulated": effective_payload is not payload}
 

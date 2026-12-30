@@ -7,6 +7,7 @@ from sqlalchemy import select
 from pydantic import BaseModel
 
 from app.dependencies import DBSession
+from app.config import get_settings
 from app.security import verify_operator_access
 from app.models.db_models import Service, Anomaly
 from app.api.v1.ws import broadcast_event
@@ -40,10 +41,17 @@ async def inject_chaos(
             status_code=400,
             detail=f"Invalid chaos scenario '{payload.scenario}'. Allowed: {sorted(ALLOWED_CHAOS_SCENARIOS)}",
         )
+    if get_settings().protected and not get_settings().ALLOW_CHAOS:
+        raise HTTPException(403, "Enable chaos drills only on a dedicated training system")
+    strict = get_settings().protected or get_settings().ENVIRONMENT == "interview"
+    simulated = False
     try:
         services = db.scalars(select(Service)).all()
         svc_map = {s.name: s for s in services}
     except Exception:
+        if strict:
+            raise HTTPException(503, "Training database unavailable") from None
+        simulated = True
         class DummySvc:
             def __init__(self, name, id_val):
                 self.name = name
@@ -63,7 +71,10 @@ async def inject_chaos(
             db.query(Anomaly).where(Anomaly.incident_id.is_(None)).delete()
             db.commit()
         except Exception:
-            pass
+            db.rollback()
+            if strict:
+                raise HTTPException(503, "Reset could not be saved") from None
+            return {"status": "reset", "simulated": True, "message": "Database reset unconfirmed"}
         await broadcast_event({
             "type": "topology_reset",
             "message": "All active anomalies cleared. System returned to nominal state.",
@@ -83,7 +94,8 @@ async def inject_chaos(
                 a1 = Anomaly(service_id=pay.id, metric_type="connection_pool", z_score=5.4, severity="critical", detected_at=t0)
                 db.add(a1)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": pay.name, "metric": "connection_pool", "z_score": 5.4, "severity": "critical"})
             await broadcast_event({
                 "type": "anomaly_detected",
@@ -112,7 +124,8 @@ async def inject_chaos(
                 a2 = Anomaly(service_id=ord_s.id, metric_type="latency_ms", z_score=3.8, severity="high", detected_at=t1)
                 db.add(a2)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": ord_s.name, "metric": "latency_ms", "z_score": 3.8, "severity": "high"})
             await broadcast_event({
                 "type": "anomaly_detected",
@@ -141,7 +154,8 @@ async def inject_chaos(
                 a3 = Anomaly(service_id=gw.id, metric_type="error_rate", z_score=3.1, severity="medium", detected_at=t2)
                 db.add(a3)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": gw.name, "metric": "error_rate", "z_score": 3.1, "severity": "medium"})
             try:
                 producer = get_kafka_producer()
@@ -163,7 +177,8 @@ async def inject_chaos(
                 a1 = Anomaly(service_id=auth.id, metric_type="memory_usage", z_score=4.9, severity="critical", detected_at=t0)
                 db.add(a1)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": auth.name, "metric": "memory_usage", "z_score": 4.9, "severity": "critical"})
             await broadcast_event({
                 "type": "anomaly_detected",
@@ -182,7 +197,8 @@ async def inject_chaos(
                 a2 = Anomaly(service_id=gw.id, metric_type="latency_ms", z_score=3.2, severity="high", detected_at=t1)
                 db.add(a2)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": gw.name, "metric": "latency_ms", "z_score": 3.2, "severity": "high"})
 
     elif payload.scenario == "cpu_spike":
@@ -194,7 +210,8 @@ async def inject_chaos(
                 a1 = Anomaly(service_id=inv.id, metric_type="cpu_usage", z_score=5.2, severity="critical", detected_at=t0)
                 db.add(a1)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": inv.name, "metric": "cpu_usage", "z_score": 5.2, "severity": "critical"})
             await broadcast_event({
                 "type": "anomaly_detected",
@@ -213,7 +230,8 @@ async def inject_chaos(
                 a2 = Anomaly(service_id=prod.id, metric_type="latency_ms", z_score=3.6, severity="high", detected_at=t1)
                 db.add(a2)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": prod.name, "metric": "latency_ms", "z_score": 3.6, "severity": "high"})
 
     elif payload.scenario == "network_latency":
@@ -225,7 +243,8 @@ async def inject_chaos(
                 a1 = Anomaly(service_id=ord_s.id, metric_type="latency_ms", z_score=4.7, severity="critical", detected_at=t0)
                 db.add(a1)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": ord_s.name, "metric": "latency_ms", "z_score": 4.7, "severity": "critical"})
             await broadcast_event({
                 "type": "anomaly_detected",
@@ -244,16 +263,21 @@ async def inject_chaos(
                 a2 = Anomaly(service_id=gw.id, metric_type="latency_ms", z_score=3.5, severity="high", detected_at=t1)
                 db.add(a2)
             except Exception:
-                pass
+                if strict:
+                    raise HTTPException(503, "Unable to store training anomaly") from None
             injected.append({"service": gw.name, "metric": "latency_ms", "z_score": 3.5, "severity": "high"})
 
     try:
         db.commit()
     except Exception:
-        pass
+        db.rollback()
+        if strict:
+            raise HTTPException(503, "Training database unavailable") from None
+        simulated = True
 
     return {
         "status": "injected",
+        "simulated": simulated,
         "scenario": payload.scenario,
         "anomalies_triggered": injected,
     }
@@ -272,6 +296,8 @@ async def run_automated_chaos_gameday(
     """Execute a 4-stage automated Chaos GameDay drill (Fault -> Detection -> Trace/Graph Isolation -> Canary Remediation)."""
     from app.engines.chaos_gameday_engine import ChaosGameDayEngine
 
+    if get_settings().protected and not get_settings().ALLOW_CHAOS:
+        raise HTTPException(403, "Enable chaos drills only on a dedicated training system")
     if payload.scenario not in ALLOWED_CHAOS_SCENARIOS or payload.scenario == "reset":
         raise HTTPException(status_code=400, detail=f"Invalid GameDay scenario '{payload.scenario}'")
 

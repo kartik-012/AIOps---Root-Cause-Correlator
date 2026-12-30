@@ -29,7 +29,7 @@ export function ThreeBackground({ hasActiveAnomaly }) {
 
   useEffect(() => {
     const container = mountRef.current
-    if (!container) return
+    if (!container || matchMedia('(prefers-reduced-motion: reduce)').matches) return
 
     // Scene setup
     const scene = new THREE.Scene()
@@ -41,9 +41,10 @@ export function ThreeBackground({ hasActiveAnomaly }) {
     )
     camera.position.z = 80
 
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true })
+    let renderer
+    try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true }) } catch { return }
     renderer.setSize(window.innerWidth, window.innerHeight)
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     container.appendChild(renderer.domElement)
 
     // Particle Cloud Geometry
@@ -117,6 +118,7 @@ export function ThreeBackground({ hasActiveAnomaly }) {
     const animate = () => {
       animationId = requestAnimationFrame(animate)
 
+      if(document.hidden) return
       targetX += (mouseX - targetX) * 0.05
       targetY += (mouseY - targetY) * 0.05
 

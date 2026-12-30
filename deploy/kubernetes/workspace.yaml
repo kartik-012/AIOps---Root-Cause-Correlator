@@ -1,0 +1,125 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: aiops
+  labels:
+    pod-security.kubernetes.io/enforce: restricted
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: aiops
+spec:
+  replicas: 3
+  minReadySeconds: 10
+  strategy:
+    type: RollingUpdate
+    rollingUpdate: {maxUnavailable: 0, maxSurge: 1}
+  revisionHistoryLimit: 3
+  progressDeadlineSeconds: 300
+  selector:
+    matchLabels: {app: aiops}
+  template:
+    metadata:
+      labels: {app: aiops, tier: application}
+    spec:
+      topologySpreadConstraints:
+        - maxSkew: 1
+          minDomains: 3
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: DoNotSchedule
+          labelSelector: {matchLabels: {app: aiops}}
+        - maxSkew: 1
+          topologyKey: topology.kubernetes.io/zone
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector: {matchLabels: {app: aiops}}
+      terminationGracePeriodSeconds: 60
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: workspace
+          image: registry.example.org/aiops:release
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 500m, memory: 768Mi}
+            limits: {cpu: "3", memory: 2Gi}
+          volumeMounts:
+            - {name: ca, mountPath: /etc/aiops, readOnly: true}
+            - {name: scratch, mountPath: /tmp}
+          envFrom:
+            - configMapRef: {name: workspace-config}
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: workspace-runtime, key: DATABASE_URL}}
+            - name: SECRET_KEY
+              valueFrom: {secretKeyRef: {name: workspace-runtime, key: SECRET_KEY}}
+            - name: OIDC_CLIENT_SECRET
+              valueFrom: {secretKeyRef: {name: workspace-runtime, key: OIDC_CLIENT_SECRET}}
+          ports:
+            - {name: http, containerPort: 8001}
+          startupProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+            failureThreshold: 36
+            timeoutSeconds: 4
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 10
+            timeoutSeconds: 5
+          livenessProbe:
+            httpGet: {path: /health, port: http}
+            periodSeconds: 15
+            timeoutSeconds: 5
+            failureThreshold: 4
+      volumes:
+        - name: ca
+          configMap: {name: postgres-ca}
+        - name: scratch
+          emptyDir: {sizeLimit: 64Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: aiops
+spec:
+  type: ClusterIP
+  selector: {app: aiops}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: aiops
+spec:
+  ingressClassName: internal
+  tls:
+    - hosts: [ops.example.org]
+      secretName: workspace-tls
+  rules:
+    - host: ops.example.org
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: aiops
+                port: {name: http}
+---
+apiVersion: policy/v1
+kind: PodDisruptionBudget
+metadata:
+  name: aiops
+spec:
+  minAvailable: 2
+  selector: {matchLabels: {app: aiops}}

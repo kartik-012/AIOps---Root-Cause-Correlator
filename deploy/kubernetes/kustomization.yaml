@@ -1,0 +1,23 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aiops
+resources:
+  - workspace.yaml
+  - network.yaml
+  - migrate.yaml
+configMapGenerator:
+  - name: workspace-config
+    literals:
+      - PUBLIC_ORIGIN=https://ops.example.org
+      - REPLICA_MODE=true
+      - AUTH_MODE=sso
+      - OIDC_ISSUER=https://login.example.org
+      - OIDC_CLIENT_ID=aiops
+      - LEGACY_OPERATOR=false
+      - ALLOW_CHAOS=false
+      - KAFKA_ENABLED=false
+      - COPILOT_PROVIDER=off
+      - REQUIRE_AUTH_FOR_MUTATIONS=true
+      - DEBUG=false
+      - OPENBLAS_NUM_THREADS=1
+      - OMP_NUM_THREADS=1

@@ -3,13 +3,7 @@ import * as THREE from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { sound } from '../utils/audio'
 
-/* ─────────────────────────────────────────────────────────────
-   Cinematic 3D Spatial Neural Mesh (Apple / Google Tier)
-   - 60 FPS Zero-Lag Direct DOM Matrix Projected Service Tags
-   - Names move in 100% fluid lockstep with the rotating 3D spheres
-   - Bulletproof Raycasting with Metadata Traversal
-   - Real-time Interactive HUD with Live Metrics
-   ───────────────────────────────────────────────────────────── */
+/* The spatial view uses a fixed training fleet and overlays the selected incident path. */
 
 const SERVICES_FLEET = [
   { id: 'api-gateway', abbr: 'API', name: 'API Gateway', pos: [0, 13, 0], metrics: '1,840 req/s · 18ms latency', statusText: 'Healthy (200 OK)', status: 'nominal' },
@@ -57,7 +51,7 @@ function createGlowSprite(colorHex, size) {
   return sprite
 }
 
-export function ThreeTopologyView({ graphData, activeIncident, selectedService, onSelectService }) {
+export function ThreeTopologyView({ reduce, graphData, activeIncident, selectedService, onSelectService }) {
   const mountRef = useRef(null)
   const controlsRef = useRef(null)
   const cameraRef = useRef(null)
@@ -68,10 +62,14 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
     metrics: 'HikariPool Saturation 99.8% · 1,450ms Latency',
     status: 'critical',
   })
+  const [unavailable, setUnavailable] = useState(false)
   const [cameraMode, setCameraMode] = useState('orbit')
 
   const rootId = activeIncident?.root_cause_service_name || activeIncident?.root_cause_service || 'Payment Service'
-  const rootLower = rootId.toLowerCase()
+  const normalize = name=>String(name).trim().toLowerCase().replaceAll(' ','-')
+  const rootLower = normalize(rootId)
+  const root = SERVICES_FLEET.find(s=>s.id===rootLower || normalize(s.name)===rootLower)
+  const affected = new Set([rootLower,...(activeIncident?.affected_services||[]).map(s=>normalize(s.service_name||s))])
 
   useEffect(() => {
     const container = mountRef.current
@@ -90,7 +88,10 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
     cameraRef.current = camera
 
     // ── 3. WebGL Renderer ──
-    const renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' })
+    let renderer
+    try { renderer = new THREE.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'high-performance' }) }
+    catch { setUnavailable(true); return }
+
     renderer.setSize(width, height)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
     renderer.toneMapping = THREE.ACESFilmicToneMapping
@@ -103,7 +104,7 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
     controls.dampingFactor = 0.06
     controls.minDistance = 15
     controls.maxDistance = 85
-    controls.autoRotate = cameraMode === 'orbit'
+    controls.autoRotate = !reduce && cameraMode === 'orbit'
     controls.autoRotateSpeed = 0.55
     controls.maxPolarAngle = Math.PI * 0.78
     controlsRef.current = controls
@@ -159,8 +160,8 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
     let rootNodePos = new THREE.Vector3(5, -9, 2)
 
     SERVICES_FLEET.forEach((s) => {
-      const isRoot = s.id.includes(rootLower) || s.name.toLowerCase().includes(rootLower)
-      const isAffected = !isRoot && (s.id.includes('order') || s.id.includes('api'))
+      const isRoot = s===root
+      const isAffected = !isRoot && affected.has(s.id)
       const posVec = new THREE.Vector3(s.pos[0], s.pos[1], s.pos[2])
 
       if (isRoot) {
@@ -188,7 +189,7 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
         isRoot,
         isAffected,
         metrics: s.metrics,
-        statusText: isRoot ? 'CRITICAL (Root Cause Origin)' : isAffected ? 'Cascade Degraded (P1)' : s.statusText,
+        statusText: isRoot ? 'CRITICAL (Root Cause Origin)' : isAffected ? 'Cascade affected' : 'Outside incident path',
         status: isRoot ? 'critical' : isAffected ? 'warning' : 'nominal',
       }
       scene.add(mesh)
@@ -248,13 +249,27 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
       shockwaves.push(wave)
     }
 
+    const origin = nodeMeshes.find(m=>m.userData.isRoot)
+    if(origin) {
+      rootPointLight.position.copy(rootNodePos)
+      setActiveHUD(origin.userData)
+      if(cameraMode==='root'){
+        camera.position.copy(rootNodePos).add(new THREE.Vector3(5,6,16))
+        controls.target.copy(rootNodePos)
+        controls.update()
+      }
+    }else{
+      shockwaves.forEach(w=>{w.visible=false})
+      setActiveHUD({name:rootId,statusText:'Outside the sample fleet',metrics:'Use 2D Flow for registry details.'})
+    }
+
     // ── 10. Bezier Curved 3D Laser Tubes & Data Streams ──
     EDGES_FLEET.forEach(([src, tgt]) => {
       const p1 = svcMap[src]
       const p2 = svcMap[tgt]
       if (!p1 || !p2) return
 
-      const isHot = src.includes(rootLower) || tgt.includes(rootLower)
+      const isHot = affected.has(src) && affected.has(tgt)
 
       const mid = new THREE.Vector3().addVectors(p1, p2).multiplyScalar(0.5)
       mid.y += 2.5
@@ -376,7 +391,7 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
         const screenX = (tempVec.x * 0.5 + 0.5) * w
         const screenY = (-(tempVec.y * 0.5) + 0.5) * h
 
-        const isRoot = s.id.includes(rootLower) || s.name.toLowerCase().includes(rootLower)
+        const isRoot = s===root
         const yOffset = isRoot ? 32 : 24
 
         // Hide tags that are behind the camera or off screen
@@ -398,7 +413,8 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
 
     const animate = () => {
       animId = requestAnimationFrame(animate)
-      const t = clock.getElapsedTime()
+      if (document.hidden) return
+      const t = reduce ? 0 : clock.getElapsedTime()
 
       controls.update()
 
@@ -416,7 +432,7 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
           mesh.scale.set(s, s, s)
         }
 
-        mesh.children.forEach((child) => {
+        if (!reduce) mesh.children.forEach((child) => {
           if (child.userData?.ringSpeed) {
             child.rotation.z += 0.015 * child.userData.ringSpeed
           } else {
@@ -428,7 +444,7 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
 
       // Animate shockwaves
       shockwaves.forEach((sw) => {
-        sw.userData.phase += sw.userData.speed
+        if (!reduce) sw.userData.phase += sw.userData.speed
         if (sw.userData.phase > Math.PI * 2) sw.userData.phase = 0
         const scale = 1.0 + sw.userData.phase * 4
         sw.scale.set(scale, scale, 1)
@@ -441,7 +457,7 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
         const pos = ps.geometry.attributes.position.array
 
         for (let i = 0; i < offsets.length; i++) {
-          offsets[i] = (offsets[i] + speed) % 1
+          if (!reduce) offsets[i] = (offsets[i] + speed) % 1
           const pt = curve.getPoint(offsets[i])
           pos[i * 3] = pt.x
           pos[i * 3 + 1] = pt.y
@@ -476,9 +492,18 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
       if (container.contains(renderer.domElement)) {
         container.removeChild(renderer.domElement)
       }
+      scene.traverse(obj=>{
+        obj.geometry?.dispose()
+        for(const mat of [obj.material].flat()) {
+          mat?.map?.dispose()
+          mat?.dispose()
+        }
+      })
       renderer.dispose()
     }
-  }, [graphData, activeIncident, cameraMode])
+  }, [graphData, activeIncident, cameraMode, reduce])
+
+  if (unavailable) return <p role="status">WebGL unavailable. Use Switch to 2D Flow above to inspect services.</p>
 
   // Camera presets
   const handleCameraPreset = (mode) => {
@@ -489,13 +514,15 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
     const controls = controlsRef.current
 
     if (mode === 'orbit') {
-      controls.autoRotate = true
+      controls.autoRotate = !reduce
       camera.position.set(0, 14, 48)
       controls.target.set(0, 0, 0)
     } else if (mode === 'root') {
       controls.autoRotate = false
-      camera.position.set(10, -3, 16)
-      controls.target.set(5, -9, 2)
+      if(root){
+        controls.target.set(...root.pos)
+        camera.position.copy(controls.target).add(new THREE.Vector3(5,6,16))
+      }
     }
   }
 
@@ -506,13 +533,14 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
       {/* 100% Vector-Sharp 60 FPS Direct Projected HTML Node Badges */}
       <div className="three-html-labels-layer">
         {SERVICES_FLEET.map((s) => {
-          const isRoot = s.id.includes(rootLower) || s.name.toLowerCase().includes(rootLower)
-          const isAffected = !isRoot && (s.id.includes('order') || s.id.includes('api'))
-          const isSelected = (selectedService || '').toLowerCase().includes(s.name.toLowerCase())
+          const isRoot = s===root
+          const isAffected = !isRoot && affected.has(s.id)
+          const isSelected = normalize(selectedService)===s.id
 
           return (
             <div
-              key={s.id}
+              key={s.id} role="button" tabIndex={0}
+              onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();e.currentTarget.click()}}}
               ref={(el) => {
                 if (el) tagElementsRef.current[s.id] = el
               }}
@@ -521,7 +549,7 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
                 sound.click()
                 setActiveHUD({
                   name: s.name,
-                  statusText: isRoot ? 'CRITICAL (Root Cause Origin)' : isAffected ? 'Cascade Degraded (P1)' : s.statusText,
+                  statusText: isRoot ? 'CRITICAL (Root Cause Origin)' : isAffected ? 'Cascade affected' : 'Outside incident path',
                   metrics: s.metrics,
                   status: isRoot ? 'critical' : isAffected ? 'warning' : 'nominal',
                 })
@@ -562,6 +590,7 @@ export function ThreeTopologyView({ graphData, activeIncident, selectedService, 
           className={`cam-btn ${cameraMode === 'root' ? 'active' : ''}`}
           onClick={() => handleCameraPreset('root')}
           title="Align 3D camera viewport to isolated root cause node"
+          disabled={!root}
           aria-label="Focus Root Cause"
         >
           🎯 Focus Root Cause

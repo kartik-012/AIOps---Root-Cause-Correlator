@@ -1,7 +1,8 @@
 """Service registry and topology graph endpoints."""
 
 import uuid
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from app.config import get_settings
 from sqlalchemy import select
 
 from app.dependencies import DBSession
@@ -34,9 +35,11 @@ def list_services(db: DBSession):
     """List all registered microservices."""
     try:
         services = db.scalars(select(Service).order_by(Service.name)).all()
-        if services:
+        if services or get_settings().protected:
             return services
     except Exception as e:
+        if get_settings().protected:
+            raise HTTPException(503, "Registry unavailable") from None
         logger.warning(f"Using default service fleet: {e}")
     return DEFAULT_SERVICES_LIST
 
@@ -54,6 +57,9 @@ def create_service(payload: ServiceCreate, db: DBSession):
         db.refresh(svc)
         return svc
     except Exception:
+        db.rollback()
+        if get_settings().protected or get_settings().ENVIRONMENT == "interview":
+            raise HTTPException(503, "Registry write failed") from None
         return ServiceOut(id=uuid.uuid4(), name=payload.name, revenue_weight=payload.revenue_weight, created_at=datetime.now(timezone.utc))
 
 
@@ -77,6 +83,9 @@ def create_dependency(payload: DependencyCreate, db: DBSession):
         db.commit()
         return {"status": "created", "id": str(dep.id)}
     except Exception:
+        db.rollback()
+        if get_settings().protected or get_settings().ENVIRONMENT == "interview":
+            raise HTTPException(503, "Registry write failed") from None
         return {"status": "created", "id": str(uuid.uuid4())}
 
 
@@ -86,7 +95,7 @@ def get_service_graph(db: DBSession):
     try:
         services = db.scalars(select(Service)).all()
         deps = db.scalars(select(ServiceDependency)).all()
-        if services:
+        if services or get_settings().protected:
             nodes = [
                 GraphNode(id=s.id, name=s.name, revenue_weight=s.revenue_weight)
                 for s in services
@@ -97,6 +106,8 @@ def get_service_graph(db: DBSession):
             ]
             return GraphResponse(nodes=nodes, edges=edges)
     except Exception as e:
+        if get_settings().protected:
+            raise HTTPException(503, "Registry unavailable") from None
         logger.warning(f"Using default topology graph: {e}")
 
     # Fallback to nominal 8-microservice topology

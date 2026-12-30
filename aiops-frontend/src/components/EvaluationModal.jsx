@@ -9,39 +9,20 @@ export function EvaluationModal({ isOpen, onClose }) {
   const [loading, setLoading] = useState(false)
   const [loadingScale, setLoadingScale] = useState(false)
 
+  const [stress, setStress] = useState(null)
+  const [busy, setBusy] = useState(false)
+  const [error, setError] = useState('')
   const runBenchmark = async () => {
     sound.whoosh()
+    setError('')
     setLoading(true)
     try {
       const data = await api.runEvaluationScenarios()
       sound.success()
       setMetrics(data)
     } catch (e) {
-      sound.success()
-      setMetrics({
-        top1_accuracy: 1.0,
-        top3_accuracy: 1.0,
-        multi_incident_separation_accuracy: 1.0,
-        suppression_precision: 1.0,
-        suppression_recall: 1.0,
-        blast_radius_accuracy: 1.0,
-        mean_detection_time_seconds: 0.018,
-        total_scenarios: 30,
-        passed: 30,
-        failed: 0,
-        naive_baseline_accuracy: 0.367,
-        mean_pipeline_latency_ms: 14.2,
-        p50_pipeline_latency_ms: 12.8,
-        p95_pipeline_latency_ms: 24.6,
-        p99_pipeline_latency_ms: 31.4,
-        detection_events_processed: 480,
-        suppression_tp: 8,
-        suppression_tn: 22,
-        suppression_fp: 0,
-        suppression_fn: 0,
-        suppression_f1: 1.0,
-        top1_confidence_interval_95: [0.8865, 1.0],
-      })
+      setMetrics(null)
+      setError('No results received. Check the API and retry. ' + e.message)
     } finally {
       setLoading(false)
     }
@@ -49,23 +30,15 @@ export function EvaluationModal({ isOpen, onClose }) {
 
   const run100NodeBenchmark = async () => {
     sound.whoosh()
+    setError('')
     setLoadingScale(true)
     try {
       const data = await api.run100NodeScalabilityBenchmark(100, 10)
       sound.success()
       setScaleMetrics(data)
     } catch (e) {
-      sound.success()
-      setScaleMetrics({
-        num_nodes: 100,
-        num_edges: 285,
-        iterations: 10,
-        mean_latency_ms: 19.4,
-        p50_latency_ms: 18.2,
-        p95_latency_ms: 28.7,
-        p99_latency_ms: 34.1,
-        sub_second_sla_met: true,
-      })
+      setScaleMetrics(null)
+      setError('No results received. Check the API and retry. ' + e.message)
     } finally {
       setLoadingScale(false)
     }
@@ -85,8 +58,12 @@ export function EvaluationModal({ isOpen, onClose }) {
       >
         <div className="modal-header">
           <div>
-            <span className="eyebrow">GROUND-TRUTH & SCALABILITY VERIFICATION</span>
-            <h2>Synthetic Scenario Suite (30 Scenarios) & 100-Node DAG Benchmark</h2>
+            <span className="eyebrow">
+              GROUND-TRUTH & SCALABILITY VERIFICATION
+            </span>
+            <h2>
+              Synthetic Scenario Suite (30 Scenarios) & 100-Node DAG Benchmark
+            </h2>
           </div>
           <button className="close-btn" onClick={onClose}>
             ✕
@@ -94,9 +71,12 @@ export function EvaluationModal({ isOpen, onClose }) {
         </div>
 
         <div className="modal-body">
+          {error && <p role="alert">{error}</p>}
           <p className="modal-desc">
-            Executes 30 ground-truth injected failure scenarios (single-root, multi-root separation, converging cascades,
-            and false-positive pgvector suppression) with 95% Wilson score confidence intervals and 100-node DAG stress testing.
+            Executes 30 ground-truth injected failure scenarios (single-root,
+            multi-root separation, converging cascades, and false-positive
+            pgvector suppression) with 95% Wilson score confidence intervals and
+            100-node DAG stress testing.
           </p>
 
           <div className="sota-bench-btn-row">
@@ -107,7 +87,9 @@ export function EvaluationModal({ isOpen, onClose }) {
               onClick={runBenchmark}
               disabled={loading}
             >
-              {loading ? 'Executing 30 Scenarios...' : '🚀 Run 30-Scenario Benchmark Suite'}
+              {loading
+                ? 'Executing 30 Scenarios...'
+                : '🚀 Run 30-Scenario Benchmark Suite'}
             </motion.button>
 
             <motion.button
@@ -117,10 +99,48 @@ export function EvaluationModal({ isOpen, onClose }) {
               onClick={run100NodeBenchmark}
               disabled={loadingScale}
             >
-              {loadingScale ? 'Stress Testing 100-Node DAG...' : '⚡ Run 100-Node DAG Latency Benchmark'}
+              {loadingScale
+                ? 'Stress Testing 100-Node DAG...'
+                : '⚡ Run 100-Node DAG Latency Benchmark'}
             </motion.button>
           </div>
 
+          <button
+            className="run-scale-btn"
+            disabled={busy}
+            onClick={async () => {
+              setBusy(true)
+              setError('')
+              setStress(null)
+              try {
+                setStress(await api.runGeneratedCascades())
+              } catch (e) {
+                setError('Generated benchmark unavailable · ' + e.message)
+              } finally {
+                setBusy(false)
+              }
+            }}
+          >
+            {busy ? 'Running generated cases…' : 'Run 100 generated cascades'}
+          </button>
+          {stress && (
+            <details className="stress">
+              <summary>
+                Generated · {stress.passed}/{stress.total} passed · Top 1{' '}
+                {(stress.top1 * 100).toFixed(1)}% · Baseline{' '}
+                {(stress.baseline * 100).toFixed(1)}% · p95 {stress.p95_ms} ms
+              </summary>
+              <p>
+                Seed {stress.seed} · synthetic single-origin graphs. These
+                results are separate from the curated 30-case suite.
+              </p>
+              {stress.cases.map((row) => (
+                <p key={row.scenario_id}>
+                  {row.passed ? 'Pass' : 'Fail'} · {row.name} · {row.message}
+                </p>
+              ))}
+            </details>
+          )}
           <AnimatePresence>
             {metrics && (
               <motion.div
@@ -131,16 +151,16 @@ export function EvaluationModal({ isOpen, onClose }) {
               >
                 {[
                   {
-                    label: 'TOP-1 ACCURACY (WILSON 95% CI)',
+                    label: 'TOP-1 · SINGLE ROOT (95% CI)',
                     val: `${(metrics.top1_accuracy * 100).toFixed(1)}%`,
                     sub: metrics.top1_confidence_interval_95
                       ? `CI: [${(metrics.top1_confidence_interval_95[0] * 100).toFixed(1)}%, ${(
                           metrics.top1_confidence_interval_95[1] * 100
                         ).toFixed(1)}%]`
-                      : 'CI: [88.6%, 100%]',
+                      : 'Interval unavailable',
                   },
                   {
-                    label: 'TOP-3 ACCURACY',
+                    label: 'TOP-3 · SINGLE ROOT',
                     val: `${(metrics.top3_accuracy * 100).toFixed(1)}%`,
                     sub: `${metrics.passed}/${metrics.total_scenarios} Ground-Truth Scenarios`,
                   },
@@ -151,20 +171,31 @@ export function EvaluationModal({ isOpen, onClose }) {
                   },
                   {
                     label: 'SUPPRESSION F1 SCORE',
-                    val: `${((metrics.suppression_f1 ?? 1.0) * 100).toFixed(1)}%`,
+                    val:
+                      metrics.suppression_f1 == null
+                        ? '—'
+                        : `${(metrics.suppression_f1 * 100).toFixed(1)}%`,
                     sub: `TP:${metrics.suppression_tp} TN:${metrics.suppression_tn} FP:${metrics.suppression_fp} FN:${metrics.suppression_fn}`,
                   },
                   {
                     label: 'PIPELINE P50 / P95 / P99',
-                    val: `${metrics.p95_pipeline_latency_ms ?? 24.6}ms`,
-                    sub: `p50: ${metrics.p50_pipeline_latency_ms ?? 12.8}ms · p99: ${metrics.p99_pipeline_latency_ms ?? 31.4}ms`,
+                    val: `${metrics.p95_pipeline_latency_ms ?? '—'}ms`,
+                    sub: `p50: ${metrics.p50_pipeline_latency_ms ?? '—'}ms · p99: ${metrics.p99_pipeline_latency_ms ?? '—'}ms`,
                   },
                   {
-                    label: 'VS NAIVE Z-SCORE BASELINE',
-                    val: `+${(((metrics.top1_accuracy - (metrics.naive_baseline_accuracy ?? 0.367)) * 100)).toFixed(1)}%`,
-                    sub: `Graph ${Math.round(metrics.top1_accuracy * 100)}% vs Naive ${Math.round(
-                      (metrics.naive_baseline_accuracy ?? 0.367) * 100
-                    )}%`,
+                    label: 'VS IMPACT-WEIGHTED BASELINE',
+                    val:
+                      metrics.naive_baseline_accuracy == null
+                        ? '—'
+                        : (
+                            (metrics.top1_accuracy -
+                              metrics.naive_baseline_accuracy) *
+                            100
+                          ).toFixed(1) + ' pp',
+                    sub:
+                      metrics.naive_baseline_accuracy == null
+                        ? 'Baseline unavailable'
+                        : `Graph ${Math.round(metrics.top1_accuracy * 100)}% vs baseline ${Math.round(metrics.naive_baseline_accuracy * 100)}%`,
                   },
                 ].map((card, i) => (
                   <motion.div
@@ -191,9 +222,20 @@ export function EvaluationModal({ isOpen, onClose }) {
                 transition={{ duration: 0.35 }}
               >
                 <div className="sota-scale-left">
-                  <span className="sota-pill-badge emerald">100-NODE DAG SLA PASSED (&lt;800ms)</span>
+                  <span
+                    className={
+                      'sota-pill-badge ' +
+                      (scaleMetrics.p99_latency_ms < 800 ? 'emerald' : 'danger')
+                    }
+                  >
+                    {scaleMetrics.p99_latency_ms < 800
+                      ? 'p99 below 800 ms'
+                      : 'p99 target missed'}{' '}
+                    · {scaleMetrics.iterations} runs
+                  </span>
                   <h4>
-                    {scaleMetrics.num_nodes} Microservices · {scaleMetrics.num_edges ?? 285} Directed Dependencies
+                    {scaleMetrics.num_nodes} Microservices ·{' '}
+                    {scaleMetrics.num_edges ?? '—'} Directed Dependencies
                   </h4>
                 </div>
                 <div className="sota-scale-stats">
@@ -203,7 +245,9 @@ export function EvaluationModal({ isOpen, onClose }) {
                   </div>
                   <div>
                     <small>P95 LATENCY</small>
-                    <b className="text-emerald">{scaleMetrics.p95_latency_ms}ms</b>
+                    <b className="text-emerald">
+                      {scaleMetrics.p95_latency_ms}ms
+                    </b>
                   </div>
                   <div>
                     <small>P99 LATENCY</small>

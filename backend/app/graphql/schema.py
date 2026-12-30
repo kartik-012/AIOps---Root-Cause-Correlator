@@ -13,6 +13,7 @@ import os
 import uuid
 
 import strawberry
+from strawberry.types import Info
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -237,10 +238,14 @@ class Query:
                     db_inc = db.scalar(select(Incident).order_by(Incident.created_at.desc()))
 
                 if not db_inc:
+                    if settings.protected:
+                        raise ValueError("Incident not found")
                     return _fallback_sample_incident(id)
 
                 return _hydrate_incident_in_session(db, db_inc)
         except SQLAlchemyError as exc:
+            if settings.protected:
+                raise RuntimeError("Incident unavailable") from None
             logger.warning("Database error in GraphQL Query.incident(%s): %s", id, exc)
             return _fallback_sample_incident(id)
 
@@ -255,7 +260,7 @@ class Query:
                     select(Incident, Service)
                     .outerjoin(Service, Incident.root_cause_service_id == Service.id)
                     .order_by(Incident.created_at.desc())
-                    .limit(limit)
+                    .limit(max(1,min(limit,100)))
                 ).all()
 
                 return [
@@ -275,6 +280,8 @@ class Query:
                     for inc, svc in rows
                 ]
         except SQLAlchemyError as exc:
+            if settings.protected:
+                raise RuntimeError("Incidents unavailable") from None
             logger.warning("Database error in GraphQL Query.incidents: %s", exc)
             return []
 
@@ -283,6 +290,8 @@ class Query:
         """Fetch live gRPC health status for a specific service (with resilient fallback)."""
         health = await _grpc_client.get_health(service_id, timeout=0.4)
         if not health:
+            if get_settings().protected:
+                return None
             return _build_diagnostic_from_fallback(service_id)
         return ServiceDiagnostic(
             service_id=health.service_id,
@@ -326,17 +335,32 @@ class Query:
                         active_alerts=h.active_alerts,
                     )
                 )
-            else:
+            elif not get_settings().protected:
                 results.append(_build_diagnostic_from_fallback(sid))
         return results
+
+
+def _mutation_actor(info: Info, required: str):
+    if not get_settings().MULTI_USER:
+        return None
+    from app.access import record
+    from app.identity import ROLES
+    request = info.context["request"]
+    actor = request.state.user
+    allowed = ROLES[actor["role"]] >= ROLES[required]
+    record(actor["username"], "GraphQL " + info.field_name, "requested" if allowed else "denied")
+    if not allowed:
+        raise PermissionError("Insufficient access")
+    return actor["username"]
 
 
 @strawberry.type
 class Mutation:
     @strawberry.mutation
-    def propose_remediation(self, incident_id: str, root_cause_type: str, target_service: str) -> RemediationResult:
+    def propose_remediation(self, info: Info, incident_id: str, root_cause_type: str, target_service: str) -> RemediationResult:
         """Propose automated remediation plan for an incident."""
         engine = get_remediation_engine()
+        _mutation_actor(info, "operator")
         plan = engine.generate_plan(incident_id, root_cause_type, target_service)
         return RemediationResult(
             plan_id=plan.plan_id,
@@ -349,9 +373,10 @@ class Mutation:
         )
 
     @strawberry.mutation
-    async def approve_remediation(self, plan_id: str, approver: str = "SRE Lead") -> RemediationResult:
+    async def approve_remediation(self, info: Info, plan_id: str, approver: str = "SRE Lead") -> RemediationResult:
         """Approve and execute remediation with Kafka and WebSocket/GraphQL event emission."""
         engine = get_remediation_engine()
+        approver = _mutation_actor(info, "admin") or approver
         plan = await engine.approve_and_execute(plan_id, approver=approver)
         await broadcast_event({
             "type": "remediation_executed",
@@ -385,7 +410,7 @@ class Subscription:
         async with subscribe_incident_events() as queue:
             while max_events is None or emitted < max_events:
                 try:
-                    event = await asyncio.wait_for(queue.get(), timeout=heartbeat_seconds)
+                    event = await asyncio.wait_for(queue.get(), timeout=max(0.5, min(heartbeat_seconds, 60.0)))
                     payload = {
                         "timestamp": datetime.now(timezone.utc).strftime("%H:%M:%S"),
                         "status": event.get("type", "INCIDENT_EVENT").upper(),

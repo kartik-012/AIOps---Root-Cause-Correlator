@@ -5,7 +5,8 @@ from datetime import datetime, timezone
 import logging
 import uuid
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Query, HTTPException
+from app.config import get_settings
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -73,6 +74,7 @@ def query_incidents_batch(
                 affected_services=aff_list,
                 is_multi_root_cause=inc.is_multi_root_cause,
                 timestamp_start=inc.timestamp_start,
+                timestamp_end=inc.timestamp_end,
             )
         )
     return summaries
@@ -87,14 +89,17 @@ def list_incidents(
     """List recent correlated incidents using batched SQL JOIN queries."""
     try:
         summaries = query_incidents_batch(db, limit=limit, include_false_positives=include_false_positives)
-        if summaries:
+        if summaries or get_settings().protected:
             return summaries
     except SQLAlchemyError as exc:
+        if get_settings().protected:
+            raise HTTPException(503,"Incident store unavailable") from None
         logger.warning("Database error in list_incidents: %s", exc)
 
     # Fallback nominal active incident when DB is offline or empty
     return [
         IncidentSummary(
+            simulated=True,
             incident_id=uuid.UUID("e1000001-0000-0000-0000-000000000001"),
             root_cause_service="Payment Service",
             root_cause_service_id=uuid.UUID("c1a10001-0000-0000-0000-000000000006"),

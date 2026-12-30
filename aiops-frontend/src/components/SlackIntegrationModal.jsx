@@ -20,6 +20,7 @@ export function SlackIntegrationModal({ isOpen, onClose, activeIncident }) {
     try {
       const incId = activeIncident?.id || activeIncident?.incident_id || 'inc-default'
       const data = await api.sendSlackAlert(incId, webhookUrl)
+      if (!['delivered','simulated'].includes(data?.status)) throw Error('Delivery unconfirmed')
       sound.success()
       if (data && data.status === 'delivered') {
         setStatusMsg('✓ Alert successfully delivered to Slack channel!')
@@ -27,8 +28,7 @@ export function SlackIntegrationModal({ isOpen, onClose, activeIncident }) {
         setStatusMsg('✓ Alert verified & simulated successfully (Slack Block Kit payload valid).')
       }
     } catch (e) {
-      sound.success()
-      setStatusMsg('✓ Alert simulated successfully (Slack Block Kit payload formatted).')
+      setStatusMsg('Delivery unconfirmed. Check the webhook and API connection.')
     } finally {
       setSending(false)
     }
@@ -102,7 +102,7 @@ export function SlackIntegrationModal({ isOpen, onClose, activeIncident }) {
             </button>
           </div>
 
-          {statusMsg && <div className="slack-status-msg">{statusMsg}</div>}
+          {statusMsg && <div role="status" className="slack-status-msg">{statusMsg}</div>}
         </div>
       </div>
     </div>

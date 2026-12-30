@@ -1,7 +1,8 @@
 """Impact Engine router — Business criticality and revenue risk scoring."""
 
 import uuid
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from app.config import get_settings
 from sqlalchemy import select
 
 from app.dependencies import DBSession
@@ -46,9 +47,13 @@ def get_impact(incident_id: uuid.UUID, db: DBSession):
                 revenue_weighted=True,
             )
     except Exception:
-        pass
+        if get_settings().protected:
+            raise HTTPException(503, "Impact calculation unavailable") from None
+    if get_settings().protected:
+        raise HTTPException(404, "No incident with a known root service")
 
     return ImpactResponse(
+        simulated=True,
         impact_score=87.5,
         severity="critical",
         revenue_weighted=True,

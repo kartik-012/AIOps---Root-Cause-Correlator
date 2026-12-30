@@ -2,7 +2,8 @@
 
 import logging
 import uuid
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from app.config import get_settings
 from sqlalchemy import select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
@@ -66,7 +67,7 @@ def build_incident_explanation(db: Session, incident_id: uuid.UUID) -> ExplainRe
     if total_rev_weight > 0.0:
         evidence.append(f"Business SLA & revenue exposure index across blast radius: {total_rev_weight:.2f}")
     if inc.anomaly_signature is not None:
-        evidence.append("Historical signature matches known incident taxonomy patterns")
+        evidence.append("An anomaly signature is available for historical comparison")
 
     return ExplainResponse(summary=summary, evidence=evidence)
 
@@ -79,9 +80,14 @@ def explain_incident(incident_id: uuid.UUID, db: DBSession):
         if resp is not None:
             return resp
     except SQLAlchemyError as exc:
+        if get_settings().protected:
+            raise HTTPException(503, "Incident evidence unavailable") from exc
         logger.warning("Database error in explain_incident(%s): %s", incident_id, exc)
 
+    if get_settings().protected:
+        raise HTTPException(404, "No incident evidence available")
     return ExplainResponse(
+        simulated=True,
         summary=(
             "Root cause identified with 96% confidence as db connection exhaustion in payment-service, "
             "cascading upstream to order-service, api-gateway. Graph backward walk confirmed payment-service "

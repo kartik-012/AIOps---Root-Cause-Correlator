@@ -44,11 +44,22 @@ async def incident_websocket(websocket: WebSocket):
 
 async def broadcast_event(event: dict[str, Any]) -> None:
     """Broadcast an event to all connected WebSocket clients and GraphQL Subscription queues."""
+    if event.get("type") == "governance_updated":
+        session = event.get("session", {})
+        event = {**event, "session": {k: session.get(k) for k in ("session_id", "status")}}
+    from app.config import get_settings
+    if get_settings().REPLICA_MODE:
+        from app.services.replicas import publish
+        await asyncio.to_thread(publish,event)
+    await deliver(event)
+
+
+async def deliver(event):
     message = json.dumps(event)
     disconnected: list[WebSocket] = []
     for connection in list(active_connections):
         try:
-            await connection.send_text(message)
+            await asyncio.wait_for(connection.send_text(message), timeout=2)
         except Exception:
             disconnected.append(connection)
     for conn in disconnected:

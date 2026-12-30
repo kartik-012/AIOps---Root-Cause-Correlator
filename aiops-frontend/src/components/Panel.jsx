@@ -5,14 +5,14 @@ export function useTilt() {
   const [style, setStyle] = useState({})
   const onMove = (event) => {
     const box = ref.current?.getBoundingClientRect()
-    if (!box) return
+    if (!box || ref.current.closest('.quiet') || event.pointerType==='touch') return
     const x = (event.clientX - box.left) / box.width - 0.5
     const y = (event.clientY - box.top) / box.height - 0.5
     setStyle({
       transform: `perspective(900px) rotateX(${y * -4}deg) rotateY(${x * 5}deg) translateZ(4px)`,
     })
   }
-  return { ref, style, onMouseMove: onMove, onMouseLeave: () => setStyle({}) }
+  return { ref, style, onPointerMove: onMove, onPointerLeave: () => setStyle({}) }
 }
 
 export function Panel({ children, className = '', tilt = true, style: customStyle = {} }) {
@@ -22,8 +22,8 @@ export function Panel({ children, className = '', tilt = true, style: customStyl
       ref={props.ref}
       className={`panel ${className}`}
       style={{ ...(tilt ? props.style : {}), ...customStyle }}
-      onMouseMove={tilt ? props.onMouseMove : undefined}
-      onMouseLeave={tilt ? props.onMouseLeave : undefined}
+      onPointerMove={tilt ? props.onPointerMove : undefined}
+      onPointerLeave={tilt ? props.onPointerLeave : undefined}
     >
       {children}
     </section>

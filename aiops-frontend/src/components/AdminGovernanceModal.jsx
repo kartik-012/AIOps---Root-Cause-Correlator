@@ -1,10 +1,12 @@
 import React, { useState, useEffect } from 'react'
 import { motion, AnimatePresence } from 'framer-motion'
+import { QRCodeSVG } from 'qrcode.react'
 import { api } from '../hooks/useApi'
 import { sound } from '../utils/audio'
 
 export function buildDefaultSession(incidentId = 'inc-default', targetService = 'payment-service', rootCauseType = 'db_pool_exhaustion') {
   return {
+    offline: true,
     session_id: 'gov-8f91c2a0',
     incident_id: incidentId,
     target_service: targetService,
@@ -77,14 +79,14 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
 
   // Poll backend every 2.5s while modal is open so actions tapped on the real phone update the laptop live!
   useEffect(() => {
-    if (!isOpen || !session?.session_id) return
+    if (!isOpen || !session?.session_id || session.offline) return
     const poll = setInterval(async () => {
       try {
         const latest = await api.getGovernanceSession(session.session_id)
         if (latest && latest.status !== session.status) {
           sound.success()
-          setSession(latest)
-          if (latest.status.includes('EXECUTED') && onApproved) onApproved()
+          setSession(current=>({...current,...latest}))
+          if (latest.status.includes('EXECUTED') && latest.canary_execution?.canary_status==='CANARY_SUCCESS') onApproved?.()
         }
       } catch (e) {}
     }, 2500)
@@ -107,15 +109,12 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
     return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`
   }
 
+  const origin = window.location.origin + window.location.pathname.replace(/\/$/,'')
   const mobileMagicUrl = session
-    ? `${window.location.origin}/?mode=mobile-admin&session=${encodeURIComponent(
+    ? `${origin}/?mode=mobile-admin&session=${encodeURIComponent(
         session.session_id
       )}&token=${encodeURIComponent(session.magic_link_token)}&svc=${encodeURIComponent(session.target_service)}`
-    : `${window.location.origin}/?mode=mobile-admin`
-
-  const qrCodeUrl = `https://api.qrserver.com/v1/create-qr-code/?size=110x110&bgcolor=0b0d12&color=38bdf8&data=${encodeURIComponent(
-    mobileMagicUrl
-  )}`
+    : `${origin}/?mode=mobile-admin`
 
   const handleSendToPhone = async () => {
     if (!session) return
@@ -124,20 +123,20 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
     try {
       const res = await api.sendDossierToPhone(
         session.session_id,
-        window.location.origin,
+        origin,
         webhookInput,
         emailInput
       )
       sound.success()
-      setPushStatus(`✓ Dispatched (${res.channels.join(', ')})`)
+      setPushStatus(`Delivery status (${res.channels.join(', ')})`)
     } catch (e) {
-      sound.success()
-      setPushStatus('✓ Magic-Link Ready! Scan QR or Copy Link to open on phone.')
+      setPushStatus('Delivery unconfirmed. Check the connection or copy the link.')
     }
   }
 
-  const handleCopyMobileLink = () => {
-    navigator.clipboard?.writeText(mobileMagicUrl)
+  const handleCopyMobileLink = async () => {
+    try {await navigator.clipboard.writeText(mobileMagicUrl)}
+    catch {setPushStatus('Could not copy link. Check clipboard access.');return}
     sound.success()
     setPushStatus('✓ Copied Mobile Magic-Link to clipboard!')
   }
@@ -150,6 +149,10 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
       const updated = await api.acknowledgeAndPauseTimer(session.session_id, session.magic_link_token)
       setSession(updated)
     } catch (e) {
+      if (!session.offline) {
+        setErrorBanner('Action unconfirmed · '+e.message)
+        return
+      }
       setSession((prev) => ({
         ...prev,
         status: 'ADMIN_INVESTIGATING_TIMER_PAUSED',
@@ -177,6 +180,10 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
       sound.success()
       setSession(updated)
     } catch (e) {
+      if (!session.offline) {
+        setErrorBanner('Action unconfirmed · '+e.message)
+        return
+      }
       sound.success()
       setSession((prev) => ({
         ...prev,
@@ -211,12 +218,16 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
       setErrorBanner('🔒 Replay Attack Blocked: Single-use HMAC-SHA256 Magic-Link nonce was already consumed!')
       return
     }
-    sound.success()
     try {
       const updated = await api.approveViaMagicLink(session.session_id, session.magic_link_token)
       setSession(updated)
-      if (onApproved) onApproved()
+      if(updated.canary_execution?.canary_status==='CANARY_SUCCESS'){sound.success();onApproved?.()}
+      else setErrorBanner('Canary success unconfirmed. Review the audit trail.')
     } catch (e) {
+      if (!session.offline) {
+        setErrorBanner('Action unconfirmed · '+e.message)
+        return
+      }
       setSession((prev) => ({
         ...prev,
         status: 'CANARY_APPROVED_EXECUTED',
@@ -236,7 +247,7 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
           },
         ],
       }))
-      if (onApproved) onApproved()
+      setErrorBanner('Practice complete · no remote approval recorded.')
     }
   }
 
@@ -255,8 +266,13 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
       const updated = await api.invokeBreakGlass(session.session_id)
       sound.success()
       setSession(updated)
-      if (onApproved) onApproved()
+      if(updated.canary_execution?.canary_status==='CANARY_SUCCESS'){sound.success();onApproved?.()}
+      else setErrorBanner('Canary success unconfirmed. Review the audit trail.')
     } catch (e) {
+      if (!session.offline) {
+        setErrorBanner('Action unconfirmed · '+e.message)
+        return
+      }
       if (String(e.message).includes('BLOCKED')) {
         setErrorBanner(`⛔ ${e.message}`)
         return
@@ -279,7 +295,7 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
           },
         ],
       }))
-      if (onApproved) onApproved()
+      setErrorBanner('Practice complete · no remote approval recorded.')
     }
   }
 
@@ -304,6 +320,7 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
         </div>
 
         <AnimatePresence>
+          {session?.offline && <div role="status" className="gov-error-banner">Offline practice · actions affect this screen only.</div>}
           {errorBanner && (
             <motion.div
               className="gov-error-banner"
@@ -331,7 +348,7 @@ export function AdminGovernanceModal({ isOpen, onClose, incidentDetail, onApprov
               {/* REAL PHONE DELIVERY CARD: Scan QR or Push to Discord/Slack/Email */}
               <div className="gov-card gov-phone-push-card">
                 <div className="gov-qr-row">
-                  <img src={qrCodeUrl} alt="Scan on Phone" className="gov-qr-img" />
+                  <QRCodeSVG value={mobileMagicUrl} size={144} marginSize={4} title="Scan on phone" className="gov-qr-img" />
                   <div className="gov-push-inputs">
                     <div className="gov-card-top" style={{ marginBottom: '4px' }}>
                       <small style={{ color: '#38bdf8', fontWeight: 600 }}>
@@ -552,12 +569,13 @@ export function MobileAdminStandaloneView() {
 
   const [session, setSession] = useState(() => buildDefaultSession('inc-default', svc, 'db_pool_exhaustion'))
   const [banner, setBanner] = useState('')
+  const offlinePractice = session.offline && (!params.has('session') || sessionId==='gov-8f91c2a0')
 
   useEffect(() => {
     api
       .getGovernanceSession(sessionId)
       .then((data) => setSession(data))
-      .catch(() => {})
+      .catch(() => {if(params.get('session'))setBanner('Session unavailable. Check the link or connection.')})
   }, [sessionId])
 
   const handleAck = async () => {
@@ -567,6 +585,10 @@ export function MobileAdminStandaloneView() {
       setSession(updated)
       setBanner('⏸️ Escalation Timer Frozen (+15m Hold). Break-Glass Locked.')
     } catch (e) {
+      if (!offlinePractice) {
+        setBanner('Action unconfirmed · '+e.message)
+        return
+      }
       setSession((prev) => ({ ...prev, timer_paused: true, status: 'ADMIN_INVESTIGATING_TIMER_PAUSED' }))
       setBanner('⏸️ Escalation Timer Frozen (+15m Hold). Break-Glass Locked.')
     }
@@ -580,6 +602,10 @@ export function MobileAdminStandaloneView() {
       setSession(updated)
       setBanner('🧪 1% Shadow Traffic Replay Passed (500/500 OK · p95 39.4ms).')
     } catch (e) {
+      if (!offlinePractice) {
+        setBanner('Action unconfirmed · '+e.message)
+        return
+      }
       sound.success()
       setSession((prev) => ({
         ...prev,
@@ -599,14 +625,17 @@ export function MobileAdminStandaloneView() {
       setBanner('🔒 Replay Attack Blocked: Single-use HMAC nonce already consumed!')
       return
     }
-    sound.success()
     try {
       const updated = await api.approveViaMagicLink(sessionId, token)
       setSession(updated)
-      setBanner('✅ 5% Canary Approved & Verified via gRPC (:50051)!')
+      setBanner('Canary result · '+(updated.canary_execution?.canary_status||'Unconfirmed'))
     } catch (e) {
+      if (!offlinePractice) {
+        setBanner('Action unconfirmed · '+e.message)
+        return
+      }
       setSession((prev) => ({ ...prev, nonce_used: true, status: 'CANARY_APPROVED_EXECUTED' }))
-      setBanner('✅ 5% Canary Approved & Verified via gRPC (:50051)!')
+      setBanner('Practice complete · no remote approval recorded.')
     }
   }
 
@@ -626,6 +655,7 @@ export function MobileAdminStandaloneView() {
           </small>
         </div>
 
+        {session.offline && <p role="status">Offline practice · no remote session connected</p>}
         {banner && <div className="gov-error-banner" style={{ background: 'rgba(6, 78, 59, 0.7)', borderColor: '#34d399', color: '#d1fae5' }}>{banner}</div>}
 
         <div className="phone-dossier-grid">
@@ -659,7 +689,7 @@ export function MobileAdminStandaloneView() {
           <button className="phone-btn approve" onClick={handleApprove}>
             {session.nonce_used ? '✅ 5% Canary Executed' : '✅ 3. Approve 5% Safe Canary (Signed Token)'}
           </button>
-          <a href="/" style={{ textAlign: 'center', color: '#94a3b8', fontSize: '11px', marginTop: '6px' }}>
+          <a href={window.location.pathname+'#console'} style={{ textAlign: 'center', color: '#94a3b8', fontSize: '11px', marginTop: '6px' }}>
             ← Switch to Full Desktop Console
           </a>
         </div>

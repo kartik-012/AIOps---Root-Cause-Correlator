@@ -1,0 +1,633 @@
+import { useEffect, useRef, useState } from 'react'
+import {
+  Activity,
+  ArrowUpRight,
+  ArrowLeft,
+  ArrowRight,
+  BrainCircuit,
+  Check,
+  ChevronDown,
+  CircleAlert,
+  CircleHelp,
+  Clock3,
+  Copy,
+  Download,
+  Gauge,
+  Layers,
+  Orbit,
+  PanelRight,
+  Radio,
+  RefreshCw,
+  Search,
+  Users,
+  X,
+} from 'lucide-react'
+import { AccountButton, useMember } from '../components/Accounts'
+import { Copilot } from '../components/Copilot'
+import { API_BASE, api } from '../hooks/useApi'
+import SignalMap from './SignalMap'
+import {
+  clock,
+  title,
+  confidence,
+  example,
+  signals,
+  handoff,
+  elapsed,
+} from './model'
+import './room.css'
+
+const nameOf = (d) => d.root_cause_service_name || 'Unknown origin'
+const address = (id) => '#investigate/' + id
+const endpoint = (id) => API_BASE + '/investigations/' + encodeURIComponent(id)
+
+function Team({ data, refresh, member }) {
+  const team = data.team
+  const [message, say] = useState('')
+  const [note, write] = useState('')
+  const [owner, choose] = useState('')
+  const [busy, wait] = useState(false)
+  const [conflict, blocked] = useState(false)
+  if (!team)
+    return (
+      <p>
+        Team handoffs require a saved incident in the signed-in PostgreSQL
+        workspace.
+      </p>
+    )
+  const canWrite = member && member.role !== 'viewer'
+  const controls =
+    member?.role === 'admin' || !team.owner || member?.username === team.owner
+  async function submit(kind) {
+    wait(true)
+    say('')
+    try {
+      const res = await fetch(endpoint(data.incident.id) + '/activity', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          kind,
+          note,
+          version: team.version,
+          owner: owner || null,
+        }),
+      })
+      const value = await res.json()
+      if (!res.ok) {
+        if (res.status === 409) {
+          blocked(true)
+          await refresh()
+        }
+        throw Error(
+          typeof value.detail === 'string'
+            ? value.detail
+            : 'Update rejected. Check the note and your access.',
+        )
+      }
+      write('')
+      choose('')
+      say('Update recorded.')
+      await refresh()
+    } catch (e) {
+      say(e.message)
+    } finally {
+      wait(false)
+    }
+  }
+  const action = (kind, label) => (
+    <button
+      key={kind}
+      disabled={
+        busy ||
+        conflict ||
+        (kind !== 'claim' && !note.trim()) ||
+        (kind === 'assign' && !owner)
+      }
+      onClick={() => submit(kind)}
+    >
+      {label}
+    </button>
+  )
+  return (
+    <>
+      <div className="im-between">
+        <b>{team.owner || 'Unassigned'}</b>
+        <span>
+          {team.phase} · v{team.version}
+        </span>
+      </div>
+      {canWrite && (
+        <>
+          <textarea
+            maxLength={1000}
+            value={note}
+            onChange={(e) => write(e.target.value)}
+            aria-label="Handoff note"
+            placeholder="What changed, and what should the next person check?"
+          />
+          <div className="im-actions">
+            {action('note', 'Add note')}
+            {controls && team.phase !== 'resolved' && (
+              <>
+                {!team.owner && action('claim', 'Take ownership')}
+                {team.phase === 'investigating' &&
+                  action('monitor', 'Start monitoring')}
+                {team.phase === 'monitoring' &&
+                  action('resolve', 'Mark resolved')}
+              </>
+            )}
+            {controls &&
+              team.phase === 'resolved' &&
+              action('reopen', 'Reopen')}
+          </div>
+          {controls &&
+            team.phase !== 'resolved' &&
+            team.members.some(
+              (x) => x !== team.owner && x !== member.username,
+            ) && (
+              <div className="im-actions">
+                <select
+                  value={owner}
+                  aria-label="Next owner"
+                  onChange={(e) => choose(e.target.value)}
+                >
+                  <option value="">Next owner</option>
+                  {team.members
+                    .filter((x) => x !== team.owner && x !== member.username)
+                    .map((x) => (
+                      <option key={x}>{x}</option>
+                    ))}
+                </select>
+                {action('assign', 'Hand off')}
+              </div>
+            )}
+          <small>
+            Changes to incident status require a note. No infrastructure action
+            is executed.
+          </small>
+        </>
+      )}
+      <p role="status">{message}</p>
+      {conflict && (
+        <button
+          onClick={async () => {
+            if (await refresh()) {
+              blocked(false)
+              say('Review the latest entry before submitting.')
+            }
+          }}
+        >
+          Refresh and review
+        </button>
+      )}
+      <h3>Activity</h3>
+      {team.events.length === 0 && <p>No team updates yet.</p>}
+      {team.events.map((e) => (
+        <article key={e.version}>
+          <b>
+            {e.actor} · {e.kind}
+          </b>
+          <p>{e.note}</p>
+          <small>
+            {new Date(e.occurred_at).toLocaleString()} · {e.phase} ·{' '}
+            {e.owner_name || 'Unassigned'}
+          </small>
+        </article>
+      ))}
+    </>
+  )
+}
+
+function Review({ data, select }) {
+  const a = data.assessment
+  return (
+    <>
+      {a.checks.map((item) => {
+        const Icon = {
+          support: Check,
+          context: Clock3,
+          missing: CircleHelp,
+          conflict: CircleAlert,
+        }[item.state]
+        return (
+          <div key={item.label} className={'im-check ' + item.state}>
+            <Icon />
+            <div>
+              <strong>{item.label}</strong>
+              <small>{item.state}</small>
+              <p>{item.text}</p>
+            </div>
+          </div>
+        )
+      })}
+      <div className="im-alt">
+        <small>COMPETING HYPOTHESIS</small>
+        <h3>{a.alternative}</h3>
+        <p>{a.test}</p>
+      </div>
+      <h3>Prior matches</h3>
+      {data.previous.map((p) => (
+        <button className="im-result" key={p.id} onClick={() => select(p.id)}>
+          <span>
+            {title(p.cause)}
+            <small>
+              {p.id.slice(0, 8)} ·{' '}
+              {p.flagged
+                ? 'Flagged false positive'
+                : p.resolved
+                  ? 'Resolved'
+                  : 'Open'}
+            </small>
+          </span>
+          <b>{confidence(p.similarity)}</b>
+          <ArrowUpRight />
+        </button>
+      ))}
+      {!data.previous.length && <p>No earlier matches retrieved.</p>}
+      <small>
+        Cosine similarity compares alert signatures. It cannot establish the
+        cause.
+      </small>
+    </>
+  )
+}
+
+function Investigation({ id, select, still, member }) {
+  const [data, set] = useState(null)
+  const [error, fail] = useState('')
+  const [tab, open] = useState('Evidence')
+  const [current, pick] = useState('')
+  const [notice, say] = useState('')
+  const revision = useRef(0)
+  const player = useRef(null)
+  async function refresh() {
+    const n = ++revision.current
+    try {
+      if (id === 'example') {
+        set(example)
+        return true
+      }
+      const r = await fetch(endpoint(id), { cache: 'no-store' })
+      if (!r.ok)
+        throw Error(
+          r.status === 404
+            ? 'This incident could not be found.'
+            : 'The saved record is unavailable.',
+        )
+      const value = await r.json()
+      if (n !== revision.current) return false
+      if (value.incident.id !== id) throw Error('Mismatched incident ID')
+      set(value)
+      fail('')
+      return true
+    } catch (e) {
+      if (n === revision.current) fail(e.message)
+      return false
+    }
+  }
+  useEffect(() => {
+    refresh()
+    return () => {
+      revision.current++
+    }
+  }, [id])
+  if (!data)
+    return (
+      <div className="im-empty">
+        {error || 'Loading evidence…'}{' '}
+        {error && <button onClick={refresh}>Retry</button>}
+      </div>
+    )
+  const d = data.incident
+  const rows = signals(d)
+  const selected = rows.find((x) => x.id === current) || rows[0]
+  const services = new Set(d.affected_services.map((s) => s.service_id))
+  const gap = rows.length > 1 ? elapsed(rows.at(-1).offset) : '—'
+  function save() {
+    const a = document.createElement('a')
+    a.href = URL.createObjectURL(
+      new Blob([handoff(data)], { type: 'text/plain;charset=utf-8' }),
+    )
+    a.download = 'handoff-' + id.slice(0, 8) + '.txt'
+    a.click()
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000)
+  }
+  return (
+    <>
+      <div className="im-head">
+        <div>
+          <div className="im-meta">
+            <i />
+            {d.simulated
+              ? 'SIMULATED WALKTHROUGH'
+              : 'INCIDENT / ' + d.id.slice(0, 8)}{' '}
+            <span>
+              {data.environment?.toLowerCase() === 'interview'
+                ? 'Interview drill'
+                : data.environment}{' '}
+              · {data.team?.phase || (d.timestamp_end ? 'resolved' : 'open')}
+            </span>
+          </div>
+          <h1>{nameOf(d)}</h1>
+          <p>
+            {title(d.root_cause_type)} ·{' '}
+            {d.simulated
+              ? 'Example data'
+              : d.timestamp_start.slice(0, 10) +
+                ' · ' +
+                clock(d.timestamp_start) +
+                ' UTC'}
+          </p>
+        </div>
+        <div className="im-actions">
+          <button
+            title="Refresh evidence"
+            aria-label="Refresh evidence"
+            onClick={async () =>
+              say((await refresh()) ? 'Refreshed' : 'Refresh failed')
+            }
+          >
+            <RefreshCw />
+          </button>
+          <button
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(
+                  location.href.split('#')[0] + address(id),
+                )
+                say('Link copied')
+              } catch {
+                say('Copy the address from your browser.')
+              }
+            }}
+          >
+            <Copy /> Link
+          </button>
+          <button onClick={save}>
+            <Download /> Handoff
+          </button>
+          <button
+            className="im-primary"
+            onClick={() => {
+              open('Copilot')
+              document
+                .getElementById('room-tools')
+                ?.scrollIntoView({ block: 'nearest' })
+            }}
+          >
+            <BrainCircuit /> Ask copilot
+          </button>
+        </div>
+      </div>
+      <div className="im-status" role="status">
+        {error || notice}
+      </div>
+      <div className="im-columns">
+        <div>
+          <div className="im-board">
+            <div className="im-stats">
+              {[
+                [Gauge, 'Confidence', confidence(d.confidence_at_detection)],
+                [Layers, 'Services', services.size],
+                [Activity, 'Anomalies', rows.length],
+                [Clock3, 'Alert gap', gap],
+              ].map(([Icon, label, value]) => (
+                <div key={label}>
+                  <small>
+                    <Icon />
+                    {label}
+                  </small>
+                  <strong>{value}</strong>
+                </div>
+              ))}
+            </div>
+            <SignalMap
+              player={player}
+              data={data}
+              rows={rows}
+              selected={selected}
+              pick={pick}
+              still={still}
+            />
+          </div>
+          <div className="im-board im-timeline">
+            <div className="im-between">
+              <h2>Signal timeline</h2>
+              <small>UTC · z-score</small>
+            </div>
+            {rows.map((s) => (
+              <button
+                key={s.id}
+                aria-pressed={selected?.id === s.id}
+                onClick={() => player.current?.(s)}
+              >
+                <time>{clock(s.detected_at)}</time>
+                <i className={s.severity} />
+                <b>{s.name}</b>
+                <span>{title(s.metric_type)}</span>
+                <em>
+                  <u
+                    style={{
+                      width: Math.min(Math.abs(s.z_score) * 15, 100) + '%',
+                    }}
+                  />
+                </em>
+                <code>{s.z_score.toFixed(2)}</code>
+              </button>
+            ))}
+            {selected && (
+              <p key={selected.id}>
+                {elapsed(selected.offset)} · {selected.severity} ·{' '}
+                {title(selected.metric_type)} on {selected.name}
+              </p>
+            )}
+          </div>
+        </div>
+        <div className="im-board im-detail" id="room-tools">
+          <div className="im-tabs">
+            {[
+              ['Evidence', Radio],
+              ['Copilot', BrainCircuit],
+              ['Team', Users],
+            ].map(([t, Icon]) => (
+              <button key={t} aria-pressed={tab === t} onClick={() => open(t)}>
+                <Icon />
+                {t}
+              </button>
+            ))}
+          </div>
+          <section hidden={tab !== 'Evidence'}>
+            <Review data={data} select={select} />
+          </section>
+          <section hidden={tab !== 'Copilot'}>
+            {!d.simulated ? (
+              <Copilot detail={d} investigation={data} />
+            ) : (
+              <Copilot
+                preview
+                jump={(chapter) => {
+                  location.hash = '#preview/' + chapter
+                }}
+              />
+            )}
+          </section>
+          <section hidden={tab !== 'Team'}>
+            <Team data={data} member={member} refresh={refresh} />
+          </section>
+        </div>
+      </div>
+      <footer>
+        <span>
+          {d.simulated
+            ? 'Training data'
+            : 'Source · stored incident and current service graph'}
+        </span>
+        <a href={d.simulated ? '#console' : '#console/' + d.id}>
+          Open full console <ArrowRight />
+        </a>
+      </footer>
+    </>
+  )
+}
+
+export default function Room({ still, toggle }) {
+  const member = useMember()
+  const [records, load] = useState([])
+  const [problem, report] = useState('')
+  const [loaded, ready] = useState(false)
+  const [query, search] = useState('')
+  const dialog = useRef(null)
+  const [route, change] = useState(location.hash)
+  useEffect(() => {
+    function changed() {
+      change(location.hash)
+    }
+    window.addEventListener('hashchange', changed)
+    api
+      .getIncidents({ limit: 500 })
+      .then((list) => load(list.filter((x) => !x.simulated)))
+      .catch(() => report('Incident list unavailable.'))
+      .finally(() => ready(true))
+    return () => window.removeEventListener('hashchange', changed)
+  }, [])
+  const current =
+    route.split('/')[1] ||
+    records[0]?.incident_id ||
+    (loaded && !problem ? 'example' : null)
+  function select(id) {
+    dialog.current?.close()
+    search('')
+    location.hash = address(id)
+  }
+  const filtered = records.filter((r) =>
+    [r.root_cause_service, title(r.root_cause_type), r.incident_id]
+      .join(' ')
+      .toLowerCase()
+      .includes(query.trim().toLowerCase()),
+  )
+  return (
+    <div className={'im-room' + (still ? ' im-still' : '')}>
+      <header>
+        <a href="#preview">
+          <Orbit /> AIOps
+        </a>
+        <span>/</span>
+        <b>Investigation</b>
+        <div className="im-actions">
+          <button onClick={() => dialog.current.showModal()}>
+            <Search /> Incidents <ChevronDown />
+          </button>
+          <button
+            onClick={() => toggle(!still)}
+            aria-label={still ? 'Enable motion' : 'Reduce motion'}
+            title={still ? 'Enable motion' : 'Reduce motion'}
+          >
+            <Activity />
+          </button>
+          <AccountButton />
+        </div>
+      </header>
+      <div className="im-frame">
+        <div className="im-between im-nav">
+          <a href="#preview">
+            <ArrowLeft /> AI preview
+          </a>
+          <button onClick={() => dialog.current.showModal()}>
+            {records.length} recent · switch incident <ChevronDown />
+          </button>
+          <a href="#console">
+            <PanelRight /> Console
+          </a>
+        </div>
+        {problem && (
+          <p>
+            {problem}{' '}
+            <button onClick={() => select('example')}>Open example</button>
+          </p>
+        )}
+        {current && (
+          <Investigation
+            key={current}
+            id={current}
+            still={still}
+            member={member}
+            select={select}
+          />
+        )}
+      </div>
+      <dialog
+        ref={dialog}
+        aria-label="Choose incident"
+        onClose={() => search('')}
+      >
+        <div className="im-between">
+          <h2>Incident library</h2>
+          <button
+            aria-label="Close library"
+            onClick={() => dialog.current.close()}
+          >
+            <X />
+          </button>
+        </div>
+        <input
+          type="search"
+          value={query}
+          onChange={(e) => search(e.target.value)}
+          placeholder="Search service, cause or ID"
+          aria-label="Search incident library"
+        />
+        <small role="status">
+          {filtered.length} matches in the latest {records.length} records
+        </small>
+        {!filtered.length && (
+          <p className="im-library-empty">
+            {records.length
+              ? 'Try another service name or incident ID.'
+              : 'Use the console to run a drill, or explore the example below.'}
+          </p>
+        )}
+        {filtered.map((r) => (
+          <button
+            className="im-result"
+            key={r.incident_id}
+            onClick={() => select(r.incident_id)}
+            aria-pressed={r.incident_id === current}
+          >
+            <span>
+              {r.root_cause_service} · {title(r.root_cause_type)}
+              <small>
+                {r.timestamp_start?.slice(0, 10)} · {clock(r.timestamp_start)}{' '}
+                UTC · {r.incident_id.slice(0, 8)}
+              </small>
+            </span>
+            <b>{confidence(r.confidence)}</b>
+            <ArrowRight />
+          </button>
+        ))}
+        <button className="im-result" onClick={() => select('example')}>
+          Payment cascade · simulated example <ArrowRight />
+        </button>
+      </dialog>
+    </div>
+  )
+}

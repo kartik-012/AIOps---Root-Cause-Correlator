@@ -1,0 +1,42 @@
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: aiops-migrate-cc712e0e621f
+spec:
+  backoffLimit: 0
+  activeDeadlineSeconds: 900
+  template:
+    metadata:
+      labels: {app: aiops-migrate, tier: migration}
+    spec:
+      restartPolicy: Never
+      automountServiceAccountToken: false
+      enableServiceLinks: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile: {type: RuntimeDefault}
+      containers:
+        - name: workspace
+          image: registry.example.org/aiops:release
+          imagePullPolicy: Always
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities: {drop: ["ALL"]}
+          resources:
+            requests: {cpu: 500m, memory: 768Mi}
+            limits: {cpu: "3", memory: 2Gi}
+          volumeMounts:
+            - {name: ca, mountPath: /etc/aiops, readOnly: true}
+            - {name: scratch, mountPath: /tmp}
+          command: ["alembic", "upgrade", "head"]
+          env:
+            - name: DATABASE_URL
+              valueFrom: {secretKeyRef: {name: workspace-migration, key: DATABASE_URL}}
+      volumes:
+        - name: ca
+          configMap: {name: postgres-ca}
+        - name: scratch
+          emptyDir: {sizeLimit: 64Mi}

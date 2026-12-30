@@ -23,9 +23,15 @@ export function ChaosStudio({ onInject, onReset }) {
     setLoading(true)
     try {
       const data = await api.injectChaos(scenario)
+      if (!data.anomalies_triggered?.length) throw Error('No alerts returned')
+      setDemoStep(
+        data.simulated
+          ? 'Example injection only · no stored anomalies confirmed'
+          : null,
+      )
       if (onInject) onInject(scenario, data)
     } catch (e) {
-      console.error('Chaos injection failed:', e)
+      setDemoStep('Injection failed · ' + e.message)
     } finally {
       setLoading(false)
     }
@@ -35,35 +41,45 @@ export function ChaosStudio({ onInject, onReset }) {
     clearDemoTimers()
     sound.whoosh()
     setLoading(true)
-    setDemoStep('1/4: Injecting Payment DB Pool Chaos & Publishing to Kafka...')
-
+    setDemoStep('1/4 · Injecting a simulated payment pool fault…')
     try {
-      await api.injectChaos('db_pool_exhaustion')
-
-      demoTimersRef.current.push(setTimeout(() => {
-        sound.alert()
-        setDemoStep('2/4: EWMA Anomaly Detected on payment-service (z=5.4σ)...')
-      }, 1000))
-
-      demoTimersRef.current.push(setTimeout(async () => {
-        sound.click()
-        setDemoStep('3/4: gRPC Diagnostic Calling GetHealthStatus (:50051)...')
-        try {
-          const data = await api.runCorrelation()
-          if (onInject) onInject('db_pool_exhaustion', data)
-        } catch (err) {
-          console.error('Interactive demo correlation step failed:', err)
-        }
-      }, 2100))
-
-      demoTimersRef.current.push(setTimeout(() => {
-        sound.success()
-        setDemoStep('4/4: Root Cause Isolated to Payment DB! (Confidence boosted to 94%)')
-        demoTimersRef.current.push(setTimeout(() => setDemoStep(null), 3500))
-      }, 3400))
+      const injection = await api.injectChaos('db_pool_exhaustion')
+      const anomalies = injection.anomalies_triggered || []
+      if (!anomalies.length)
+        throw Error('No alerts returned. Check the service registry.')
+      setDemoStep(
+        '2/4 · ' +
+          anomalies.length +
+          ' simulated alerts. Checking diagnostics…',
+      )
+      const health = await api
+        .getServiceHealth('payment-service')
+        .catch(() => null)
+      setDemoStep('3/4 · Correlating alerts…')
+      const data = await api.runCorrelation()
+      const first = data.incidents?.[0]
+      const source =
+        data.simulated || injection.simulated ? 'Sample result' : 'Correlation'
+      const confidence =
+        first?.confidence == null
+          ? ''
+          : ' · ' + Math.round(first.confidence * 100) + '%'
+      setDemoStep(
+        first
+          ? '4/4 · ' +
+              source +
+              ': ' +
+              first.root_cause_service +
+              confidence +
+              ' · gRPC ' +
+              (health?.status || 'unavailable')
+          : '4/4 · No new incident detected',
+      )
+      if (first) sound.success()
+      onInject?.('db_pool_exhaustion', data)
+      demoTimersRef.current.push(setTimeout(() => setDemoStep(null), 9000))
     } catch (e) {
-      clearDemoTimers()
-      setDemoStep(null)
+      setDemoStep('Demo stopped · ' + e.message)
     } finally {
       setLoading(false)
     }
@@ -74,45 +90,39 @@ export function ChaosStudio({ onInject, onReset }) {
     setLoading(true)
     setDemoStep('Running 4-Stage Automated Chaos GameDay Drill...')
     try {
-      const report = await api.runChaosGameDay('db_pool_exhaustion', 'payment-service')
+      const report = await api.runChaosGameDay(
+        'db_pool_exhaustion',
+        'payment-service',
+      )
       sound.success()
       setGameDayReport(report)
       setDemoStep(null)
       if (onInject) onInject('db_pool_exhaustion', report)
     } catch (e) {
-      sound.success()
-      setGameDayReport({
-        gameday_id: 'gameday-live',
-        scenario_name: 'db_pool_exhaustion',
-        isolated_root_service: 'payment-service',
-        confidence: 0.94,
-        mttd_ms: 3.42,
-        mtti_ms: 11.18,
-        mttr_ms: 5.84,
-        trace_critical_path: {
-          bottleneck_operation: 'PostgreSQL SELECT * FROM payment_ledger FOR UPDATE',
-          bottleneck_contribution_pct: 94.0,
-        },
-        canary_remediation: {
-          canary_status: 'CANARY_SUCCESS',
-        },
-      })
-      setDemoStep(null)
+      setGameDayReport(null)
+      setDemoStep('GameDay unavailable · ' + e.message)
     } finally {
       setLoading(false)
     }
   }
 
   const handleReset = async () => {
+    if (
+      !window.confirm(
+        'Clear all uncorrelated anomalies in the connected training database?',
+      )
+    )
+      return
     clearDemoTimers()
-    sound.success()
     setDemoStep(null)
     setGameDayReport(null)
     try {
-      await api.injectChaos('reset')
+      const reset = await api.injectChaos('reset')
+      if (reset.simulated) throw Error('Database reset unconfirmed')
+      sound.success()
       if (onReset) onReset()
     } catch (e) {
-      console.error('Reset failed:', e)
+      setDemoStep('Reset failed · ' + e.message)
     }
   }
 
@@ -128,7 +138,11 @@ export function ChaosStudio({ onInject, onReset }) {
             whileHover={{ scale: 1.03, y: -1 }}
             whileTap={{ scale: 0.97 }}
             className="chaos-btn primary"
-            style={{ background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)', color: '#fff', fontWeight: 600 }}
+            style={{
+              background: 'linear-gradient(135deg, #3b82f6, #8b5cf6)',
+              color: '#fff',
+              fontWeight: 600,
+            }}
             onClick={handleInteractiveDemo}
             disabled={loading}
           >
@@ -175,6 +189,7 @@ export function ChaosStudio({ onInject, onReset }) {
             whileTap={{ scale: 0.98 }}
             className="chaos-btn reset"
             onClick={handleReset}
+            disabled={loading}
           >
             🛡️ Auto-Heal & Reset
           </motion.button>
@@ -205,10 +220,17 @@ export function ChaosStudio({ onInject, onReset }) {
             transition={{ type: 'spring', stiffness: 300, damping: 26 }}
           >
             <div className="gameday-hud-left">
-              <span className="sota-pill-badge emerald">GAMEDAY DRILL VERIFIED</span>
+              <span className="sota-pill-badge emerald">
+                GAMEDAY SIMULATION
+              </span>
               <b>Root Isolated: {gameDayReport.isolated_root_service}</b>
               <span className="gameday-trace-chip">
-                OTel Bottleneck: {gameDayReport.trace_critical_path?.bottleneck_operation?.slice(0, 44)}...
+                OTel Bottleneck:{' '}
+                {gameDayReport.trace_critical_path?.bottleneck_operation?.slice(
+                  0,
+                  44,
+                )}
+                ...
               </span>
             </div>
             <div className="gameday-hud-metrics">
@@ -222,13 +244,22 @@ export function ChaosStudio({ onInject, onReset }) {
               </div>
               <div className="gd-stat">
                 <small>MTTR</small>
-                <b className="text-emerald">{Number(gameDayReport.mttr_ms).toFixed(2)}ms</b>
+                <b className="text-emerald">
+                  {Number(gameDayReport.mttr_ms).toFixed(2)}ms
+                </b>
               </div>
               <div className="gd-stat">
                 <small>CANARY GATE</small>
-                <b className="text-cyan">{gameDayReport.canary_remediation?.canary_status || 'CANARY_SUCCESS'}</b>
+                <b className="text-cyan">
+                  {gameDayReport.canary_remediation?.canary_status ||
+                    'Not reported'}
+                </b>
               </div>
-              <button className="gd-close-btn" onClick={() => setGameDayReport(null)} title="Dismiss HUD">
+              <button
+                className="gd-close-btn"
+                onClick={() => setGameDayReport(null)}
+                title="Dismiss HUD"
+              >
                 ✕
               </button>
             </div>

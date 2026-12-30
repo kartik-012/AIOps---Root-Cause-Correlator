@@ -1,6 +1,7 @@
 """Application configuration via Pydantic BaseSettings."""
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic_settings import BaseSettings
 
@@ -9,10 +10,12 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     DATABASE_URL: str = "postgresql://aiops:aiops_secret@localhost:5433/aiops_db"
+    DATABASE_STANDBY_HOST: str = ""
     REDIS_URL: str = "redis://localhost:6380/0"
     CELERY_BROKER_URL: str = "redis://localhost:6380/1"
     SECRET_KEY: str = "change-me-in-production"
     DEBUG: bool = True
+    KAFKA_ENABLED: bool = True
 
     # Detection engine defaults
     EWMA_ALPHA: float = 0.3
@@ -32,7 +35,26 @@ class Settings(BaseSettings):
     API_V1_PREFIX: str = "/api/v1"
     PROJECT_NAME: str = "AIOps Root Cause Correlator"
     VERSION: str = "1.2.0"
-    ENVIRONMENT: str = "production"
+    ENVIRONMENT: Literal["development", "demo", "interview", "test", "staging", "production"] = "development"
+    COPILOT_PROVIDER: Literal["off", "local", "openai", "groq"] = "off"
+    PUBLIC_ORIGIN: str | None = None
+    SEED_TRAINING_DATA: bool = False
+    ALLOW_CHAOS: bool = False
+    MULTI_USER: bool = False
+    LEGACY_OPERATOR: bool = False
+    REPLICA_MODE: bool = False
+    OIDC_CA_FILE: str = ""
+    AUTH_MODE: Literal["password", "hybrid", "sso"] = "password"
+    OIDC_ISSUER: str = ""
+    OIDC_CLIENT_ID: str = ""
+    OIDC_CLIENT_SECRET: str = ""
+    OIDC_MFA_ACR: str = ""
+    MFA_ENCRYPTION_KEY: str = ""
+
+    @property
+    def protected(self) -> bool:
+        return self.ENVIRONMENT in {"production", "staging"}
+
     CORS_ALLOWED_ORIGINS: list[str] = [
         "http://localhost:5173",
         "http://localhost:3000",

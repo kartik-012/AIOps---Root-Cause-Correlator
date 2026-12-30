@@ -11,6 +11,7 @@ from __future__ import annotations
 from collections import deque
 import hmac
 import time
+from threading import Lock
 from typing import Annotated
 
 from fastapi import Depends, Header, HTTPException, Request, status
@@ -24,10 +25,23 @@ class MutationRateLimiter:
     def __init__(self, max_requests: int = 30, window_seconds: float = 60.0):
         self.max_requests = max_requests
         self.window_seconds = window_seconds
+        self._lock = Lock()
+        self._sweep_at = 0.0
         self._buckets: dict[str, deque[float]] = {}
 
     def check_or_raise(self, client_key: str) -> None:
+        if get_settings().REPLICA_MODE:
+            from app.services.replicas import throttle
+            return throttle(client_key,self.max_requests,float(self.window_seconds),f"{self.max_requests}:{self.window_seconds}")
+        with self._lock:
+            self._check(client_key)
+
+    def _check(self, client_key):
         now = time.monotonic()
+        if now >= self._sweep_at:
+            self._buckets = {key:q for key,q in self._buckets.items()
+                             if q and q[-1] >= now - self.window_seconds}
+            self._sweep_at = now + self.window_seconds
         dq = self._buckets.setdefault(client_key, deque())
         cutoff = now - self.window_seconds
         while dq and dq[0] < cutoff:
@@ -41,7 +55,8 @@ class MutationRateLimiter:
 
     def reset(self) -> None:
         """Clear all tracked per-client sliding-window request buckets."""
-        self._buckets.clear()
+        with self._lock:
+            self._buckets.clear()
 
 
 _mutation_rate_limiter = MutationRateLimiter(max_requests=30, window_seconds=60.0)
@@ -72,6 +87,8 @@ def verify_operator_access(
     client_host = request.client.host if request.client else "local"
     _mutation_rate_limiter.check_or_raise(client_host)
 
+    if getattr(getattr(request, "state", None), "authenticated_operator", False):
+        return (getattr(request.state, "user", None) or {}).get("username", "authenticated_operator")
     provided_token = _extract_token(x_api_key, authorization)
     configured_token = (settings.API_AUTH_TOKEN or "").strip()
 

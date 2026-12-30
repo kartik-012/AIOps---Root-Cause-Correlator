@@ -4,8 +4,14 @@ from fastapi.middleware.cors import CORSMiddleware
 from strawberry.fastapi import GraphQLRouter
 
 from app.config import get_settings
+from app import identity, federation, factors
+from fastapi.exceptions import RequestValidationError
+from fastapi.responses import JSONResponse
+from app.runtime import OperatorGate, validate_release, database_status
 from app.api.v1 import (
     services,
+    copilot,
+    investigation,
     detection,
     correlation,
     incidents,
@@ -34,11 +40,14 @@ settings = get_settings()
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     """Application lifespan context manager with automatic DB auto-seeding."""
+    validate_release(settings)
+    if settings.protected and not database_status()["ready"]:
+        raise RuntimeError("Database unavailable or migrations incomplete")
     try:
         session_factory = get_session_factory(settings)
         with session_factory() as session:
             count = session.query(Service).count()
-            if count == 0:
+            if count == 0 and (not settings.protected or settings.SEED_TRAINING_DATA):
                 services_def = [
                     ("api-gateway", 10.0),
                     ("auth-service", 7.0),
@@ -71,34 +80,53 @@ async def lifespan(app: FastAPI):
                     session.add(dep)
 
                 session.commit()
-                print("[AIOps Startup] Successfully auto-seeded 8-microservice topology into PostgreSQL!")
-    except Exception as e:
-        print(f"[AIOps Startup] Note: Could not auto-seed database: {e}")
+                print("[AIOps Startup] Successfully auto-seeded 8-microservice topology into the database!")
+    except Exception:
+        if settings.protected or settings.ENVIRONMENT == "interview":
+            raise
+        print("Training database unavailable. Sample data enabled.")
 
     embedded_grpc = None
     try:
         from app.grpc_services.diagnostic_server import start_embedded_grpc_server
 
-        embedded_grpc = start_embedded_grpc_server(port=50051)
+        if not settings.protected:
+            embedded_grpc = start_embedded_grpc_server(port=50051)
         app.state.embedded_grpc = embedded_grpc
     except Exception as e:
         print(f"[AIOps Startup] Note: Could not start embedded gRPC loopback server: {e}")
 
-    try:
-        producer = get_kafka_producer()
-        await producer.start()
-        
-        telemetry_consumer = TelemetryConsumer()
-        audit_consumer = AuditConsumer()
-        await telemetry_consumer.start()
-        await audit_consumer.start()
-        app.state.telemetry_consumer = telemetry_consumer
-        app.state.audit_consumer = audit_consumer
-    except Exception as e:
-        print(f"[AIOps Startup] Note: Could not start Kafka: {e}")
+    if settings.KAFKA_ENABLED:
+        try:
+            producer = get_kafka_producer()
+            await producer.start()
+            if settings.protected and producer.producer is None:
+                raise RuntimeError("Configured Kafka producer did not start")
 
-    yield
-    
+            telemetry_consumer = TelemetryConsumer()
+            audit_consumer = AuditConsumer()
+            await telemetry_consumer.start()
+            await audit_consumer.start()
+            app.state.telemetry_consumer = telemetry_consumer
+            app.state.audit_consumer = audit_consumer
+        except Exception as e:
+            if settings.protected:
+                raise
+            print(f"[AIOps Startup] Note: Could not start Kafka: {e}")
+
+    relay_task = None
+    if settings.REPLICA_MODE:
+        import asyncio
+        from app.services.replicas import read_batch, relay
+        cursor=await asyncio.to_thread(read_batch,None)
+        relay_task=asyncio.create_task(relay(cursor,ws.deliver))
+    try:
+        yield
+    finally:
+        if relay_task:
+            relay_task.cancel()
+            await asyncio.gather(relay_task,return_exceptions=True)
+
     if embedded_grpc is not None:
         try:
             embedded_grpc.stop(grace=1.0)
@@ -124,6 +152,7 @@ app = FastAPI(
     ),
     version=settings.VERSION,
     docs_url="/docs",
+    debug=False,
     redoc_url="/redoc",
     lifespan=lifespan,
 )
@@ -132,7 +161,7 @@ app = FastAPI(
 # CORS — explicit origin allowlist (never combine wildcard '*' with allow_credentials=True)
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=settings.CORS_ALLOWED_ORIGINS,
+    allow_origins=[settings.PUBLIC_ORIGIN] if settings.protected else settings.CORS_ALLOWED_ORIGINS,
     allow_credentials=True,
     allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
     allow_headers=["Authorization", "Content-Type", "X-API-Key", "Accept"],
@@ -149,8 +178,26 @@ async def add_process_time_header(request, call_next):
     return response
 
 
+app.add_middleware(OperatorGate, settings=settings)
+
 # Mount all v1 routers
 prefix = settings.API_V1_PREFIX
+app.include_router(federation.router, prefix=prefix, tags=["Single sign-on"])
+app.include_router(factors.router, prefix=prefix, tags=["Authenticator"])
+app.include_router(identity.router, prefix=prefix, tags=["Workspace access"])
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request, exc):
+    # Never echo a submitted secret in a validation response.
+    if request.url.path.startswith("/api/v1/auth/"):
+        return JSONResponse({"detail":"Check the username, role and password length."}, status_code=422)
+    from fastapi.exception_handlers import request_validation_exception_handler
+    return await request_validation_exception_handler(request, exc)
+
+
+app.include_router(investigation.router, prefix=prefix, tags=["Investigation"])
+app.include_router(copilot.router, prefix=prefix, tags=["Incident copilot"])
 app.include_router(services.router, prefix=prefix, tags=["Services"])
 app.include_router(detection.router, prefix=prefix, tags=["Detection"])
 app.include_router(correlation.router, prefix=prefix, tags=["Correlation"])
@@ -207,3 +254,17 @@ def prometheus_metrics():
     """Prometheus scraping endpoint exposing custom SRE metrics."""
     from app.metrics import get_metrics_response
     return get_metrics_response()
+
+
+@app.get("/ready", tags=["Health"])
+def readiness():
+    from fastapi.responses import JSONResponse
+    result = database_status()
+    public = {"ready": result["ready"]} if settings.protected else result
+    return JSONResponse(public, status_code=200 if result["ready"] else 503)
+
+
+@app.get("/api/v1/operations/database", tags=["Health"])
+def database_details():
+    """Detailed schema and writer status for authenticated administrators."""
+    return database_status()

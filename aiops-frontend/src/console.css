@@ -1,0 +1,340 @@
+body {
+  min-width: 0;
+}
+.app-shell .topbar,
+.app-shell .topbar nav,
+.app-shell .top-actions,
+.chaos-studio-toolbar,
+.chaos-btn-group,
+.sota-tab-switcher,
+.section-head,
+.sota-bench-btn-row {
+  flex-wrap: wrap;
+  gap: 12px;
+}
+.app-shell .topbar {
+  height: auto;
+  row-gap: 16px;
+}
+.app-shell .topbar nav {
+  order: 3;
+  width: 100%;
+  gap: 12px 23px;
+}
+.app-shell .topbar nav button {
+  font-size: 14px;
+  color: #b5c6d6;
+}
+.app-shell .brand span {
+  color: #a2b5ca;
+}
+.app-shell .topbar nav .active,
+.app-shell .topbar nav button:hover {
+  color: #b6f582;
+}
+.app-shell .back-link,
+.console-note a {
+  color: #b6f582;
+  text-decoration: none;
+  font: 600 14px system-ui;
+}
+.console-note {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: #bac9d4;
+  font-size: 13px;
+  padding: 12px 0;
+  position: relative;
+  z-index: 11;
+}
+.console-note button,
+.console-note select {
+  padding: 7px 12px;
+  border-radius: 7px;
+  background: #12232e;
+  border: 1px solid #354757;
+  color: #e0efee;
+}
+.console-note strong {
+  color: #ffd482;
+}
+.app-shell main {
+  grid-template-columns: 235px minmax(0, 1fr) 312px;
+}
+.app-shell .panel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  animation: consoleIn 0.5s ease-out backwards;
+}
+.app-shell .panel:nth-child(2) {
+  animation-delay: 0.09s;
+}
+.app-shell .panel:nth-child(3) {
+  animation-delay: 0.18s;
+}
+.app-shell .panel:hover {
+  box-shadow:
+    0 15px 48px #0004,
+    inset 0 0 24px #6aefdc08;
+  border-color: #75e4d24f;
+}
+.app-shell .content,
+.app-shell .right-column {
+  min-width: 0;
+}
+.app-shell .overview,
+.app-shell .stats {
+  flex-wrap: wrap;
+  gap: 14px;
+}
+.app-shell button {
+  transition:
+    transform 0.24s,
+    filter 0.24s,
+    box-shadow 0.24s;
+}
+.app-shell button:hover {
+  filter: brightness(1.19);
+}
+.app-shell .modal-content {
+  max-width: 96vw;
+  overflow: auto;
+  max-height: 92svh;
+}
+.app-shell .modal-overlay {
+  z-index: 1000;
+}
+.app-shell .timeline-panel {
+  overflow: auto;
+}
+.app-shell .events-track {
+  min-width: 460px;
+}
+.app-shell button.incident-card,
+.app-shell button.serv-row {
+  width: 100%;
+  text-align: left;
+}
+.app-shell button.serv-row {
+  border: 0;
+  background: transparent;
+}
+.app-shell .serv-row:hover {
+  background: #64e5d813;
+}
+.app-shell .toast {
+  max-width: 92vw;
+}
+@keyframes consoleIn {
+  from {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+.app-shell .cf-controls {
+  flex-wrap: wrap;
+}
+.app-shell .cf-controls select {
+  max-width: 100%;
+  padding: 6px 10px;
+  background: #10202c;
+  border: 1px solid #466070;
+  border-radius: 8px;
+  color: #e2f1f0;
+  margin: 6px 0;
+}
+.app-shell.quiet circle:has(animateMotion) {
+  display: none;
+}
+@media (max-width: 1210px) {
+  .app-shell main {
+    grid-template-columns: 220px minmax(0, 1fr);
+  }
+  .app-shell .right-column {
+    grid-column: 1/-1;
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+  .app-shell .runbook {
+    grid-column: 1/-1;
+  }
+}
+@media (max-width: 850px) {
+  .app-shell {
+    padding: 14px;
+  }
+  .app-shell main,
+  .app-shell .right-column {
+    display: flex;
+    flex-direction: column;
+  }
+  .app-shell .sidebar-panel {
+    min-height: auto;
+  }
+  .app-shell .modal-body,
+  .app-shell .profile-modal-content,
+  .app-shell .modal-content {
+    max-width: 94vw;
+    overflow: auto;
+  }
+  .app-shell .modal-body {
+    padding: 14px;
+  }
+  .app-shell .modal-body [class*='grid'],
+  .app-shell .modal-content [class*='grid'] {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .app-shell .topbar nav {
+    gap: 8px 17px;
+  }
+  .app-shell .topbar nav button {
+    font-size: 13px;
+  }
+  .app-shell .sota-tab-switcher,
+  .app-shell .telemetry-controls-right {
+    max-width: 100%;
+    height: auto;
+    flex-wrap: wrap;
+  }
+  .app-shell .section-head,
+  .app-shell .sota-panel-header,
+  .app-shell .diurnal-status-strip {
+    flex-wrap: wrap;
+    height: auto;
+  }
+  .app-shell .overview {
+    height: auto;
+  }
+  .app-shell .stats > div {
+    padding-left: 8px;
+  }
+  .app-shell .stats {
+    gap: 9px;
+  }
+  .app-shell .chaos-studio-toolbar {
+    height: auto;
+  }
+  .app-shell .panel {
+    max-width: 100%;
+  }
+}
+.app-shell.quiet *,
+.app-shell.quiet *:before,
+.app-shell.quiet *:after {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+.investigate {
+  padding: 0;
+  width: min(720px, 94vw);
+  max-height: 90svh;
+  border-radius: 22px;
+  border: 1px solid #344958;
+  background: radial-gradient(ellipse at top right, #153238, #0c151f 65%);
+  color: #edfaf5;
+  box-shadow: 0 32px 90px #0009;
+  font-size: 15px;
+  line-height: 1.55;
+}
+.investigate[open] {
+  animation: consoleIn 0.35s ease-out;
+}
+.investigate > div {
+  padding: clamp(14px, 3vw, 34px);
+}
+.investigate::backdrop {
+  background: #020813bc;
+  backdrop-filter: blur(7px);
+}
+.investigate p {
+  color: #b8c9d8;
+  margin: 4px 0 18px;
+}
+.investigate small,
+.investigate article svg {
+  color: #aee985;
+}
+.investigate h2,
+.investigate h3 {
+  margin: 18px 0 8px;
+}
+.investigate input {
+  background: #080f15;
+  font: inherit;
+  color: white;
+  width: 100%;
+  padding: 12px;
+  border: 1px solid #344651;
+  border-radius: 9px;
+}
+.investigate .tool-row,
+.pipeline {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0 0 20px;
+}
+.investigate button[aria-pressed='true'] {
+  background: #a8ec811a;
+  color: #b2f68e;
+  border-color: #88ba70;
+}
+.investigate .tool-row button[aria-label] {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+}
+.pipeline {
+  perspective: 700px;
+  gap: 14px;
+}
+.pipeline button {
+  flex: 1;
+  display: grid;
+  place-items: center;
+  gap: 10px;
+  box-shadow: 0 4px #07121b;
+  transition: transform 0.35s;
+  padding: 18px 8px;
+}
+.pipeline button:hover,
+.pipeline button[aria-pressed='true'] {
+  transform: rotateX(10deg) translateZ(18px);
+}
+.investigate article {
+  animation: consoleIn 0.3s ease-out;
+}
+.investigate .case-list {
+  display: grid;
+  gap: 8px;
+  margin: 14px 0;
+  max-height: 36svh;
+  overflow: auto;
+}
+.investigate .case-list button {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 14px;
+  text-align: left;
+}
+.investigate .case-list span {
+  margin-left: auto;
+  color: #b8c9d8;
+}
+.app-shell.quiet .pipeline button {
+  transform: none !important;
+}
+.gov-qr-row .gov-qr-img { width: 144px; height: 144px; flex-shrink: 0 }
+@media(max-width:600px){.gov-qr-row{flex-wrap:wrap}}
+.app-shell .brand-mark {
+  display: grid;
+  place-items: center;
+}
+.app-shell.quiet .panel {
+  transform: none !important;
+}

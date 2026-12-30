@@ -1,7 +1,8 @@
 """Prediction Engine router — Forecasts blast radius and cascade propagation."""
 
 import uuid
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
+from app.config import get_settings
 from fastapi.concurrency import run_in_threadpool
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -61,7 +62,10 @@ async def get_blast_radius(incident_id: uuid.UUID, db: DBSession):
     """Predict blast radius and estimated time of cascade propagation."""
     out_items = await run_in_threadpool(_compute_blast_radius_sync, db, incident_id)
 
-    if out_items is None:
+    simulated = out_items is None
+    if simulated and get_settings().protected:
+        raise HTTPException(503, "Insufficient data to predict the blast radius")
+    if simulated:
         out_items = [
             BlastRadiusPredictionOut(
                 service="order-service",
@@ -80,6 +84,7 @@ async def get_blast_radius(incident_id: uuid.UUID, db: DBSession):
     # Push updated blast-radius ETAs to connected WebSocket and GraphQL subscribers
     await broadcast_event({
         "type": "blast_radius_updated",
+        "simulated": simulated,
         "incident_id": str(incident_id),
         "predictions": [
             {"service": p.service, "eta_seconds": p.eta_seconds, "confidence": p.confidence}
@@ -87,4 +92,4 @@ async def get_blast_radius(incident_id: uuid.UUID, db: DBSession):
         ],
     })
 
-    return BlastRadiusResponse(predictions=out_items)
+    return BlastRadiusResponse(predictions=out_items, simulated=simulated)

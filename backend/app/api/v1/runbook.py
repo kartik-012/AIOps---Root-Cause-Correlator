@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 import uuid
 from datetime import datetime, timezone
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from sqlalchemy import select
 
 from app.dependencies import DBSession
+from app.config import get_settings
 from app.security import verify_operator_access
 from app.models.db_models import Incident, RunbookSuggestion
 from app.models.schemas import RunbookResponse, RunbookApproveResponse
@@ -202,6 +203,7 @@ def get_bandit_ranked_runbooks(root_cause_type: str):
 
 @router.post("/runbook/{incident_id}/governance/request-dossier")
 def request_admin_governance_dossier(
+    request: Request,
     incident_id: str,
     target_service: str = "payment-service",
     root_cause_type: str = "db_pool_exhaustion",
@@ -215,7 +217,7 @@ def request_admin_governance_dossier(
         incident_id=incident_id,
         target_service=target_service,
         root_cause_type=root_cause_type,
-        requester=requester,
+        requester=(getattr(request.state, "user", None) or {}).get("username", requester),
     )
 
 
@@ -229,11 +231,12 @@ def get_governance_session(session_id: str):
     session = store.get(session_id)
     if not session:
         raise HTTPException(status_code=404, detail=f"Governance session {session_id} not found")
-    return session
+    return {k:v for k,v in session.items() if k not in ("nonce", "magic_link_token")}
 
 
 @router.post("/runbook/governance/{session_id}/acknowledge-investigate")
 async def acknowledge_and_pause_escalation_timer(
+    request: Request,
     session_id: str,
     token: str,
     admin_actor: str = "Principal-SRE-Admin (Mobile)",
@@ -248,7 +251,7 @@ async def acknowledge_and_pause_escalation_timer(
         session = rem_engine.acknowledge_and_hold_timer(
             session_id=session_id,
             token=token,
-            admin_actor=admin_actor,
+            admin_actor=(getattr(request.state, "user", None) or {}).get("username", admin_actor),
             hold_minutes=hold_minutes,
         )
         await broadcast_event({"type": "governance_updated", "session": session})
@@ -259,6 +262,7 @@ async def acknowledge_and_pause_escalation_timer(
 
 @router.post("/runbook/governance/{session_id}/shadow-dry-run")
 async def execute_shadow_traffic_dry_run(
+    request: Request,
     session_id: str,
     admin_actor: str = "Principal-SRE-Admin (Mobile)",
 ):
@@ -268,7 +272,7 @@ async def execute_shadow_traffic_dry_run(
 
     rem_engine = get_remediation_engine()
     try:
-        session = rem_engine.run_shadow_dry_run(session_id=session_id, admin_actor=admin_actor)
+        session = rem_engine.run_shadow_dry_run(session_id=session_id, admin_actor=(getattr(request.state, "user", None) or {}).get("username", admin_actor))
         await broadcast_event({"type": "governance_updated", "session": session})
         return session
     except ValueError as exc:
@@ -277,6 +281,7 @@ async def execute_shadow_traffic_dry_run(
 
 @router.post("/runbook/governance/{session_id}/approve-magic-link")
 async def approve_remediation_via_magic_link(
+    request: Request,
     session_id: str,
     token: str,
     admin_actor: str = "Principal-SRE-Admin (Mobile)",
@@ -290,7 +295,7 @@ async def approve_remediation_via_magic_link(
         session = await rem_engine.approve_via_magic_link(
             session_id=session_id,
             token=token,
-            admin_actor=admin_actor,
+            admin_actor=(getattr(request.state, "user", None) or {}).get("username", admin_actor),
         )
         await broadcast_event({"type": "governance_updated", "session": session})
         return session
@@ -300,6 +305,7 @@ async def approve_remediation_via_magic_link(
 
 @router.post("/runbook/governance/{session_id}/break-glass")
 async def invoke_emergency_break_glass(
+    request: Request,
     session_id: str,
     junior_actor: str = "L1-OnCall-Engineer",
     justification: str = "Primary Admin unreachable on flight; checkout revenue impact > $5k/min",
@@ -312,7 +318,7 @@ async def invoke_emergency_break_glass(
     try:
         session = await rem_engine.execute_break_glass_override(
             session_id=session_id,
-            junior_actor=junior_actor,
+            junior_actor=(getattr(request.state, "user", None) or {}).get("username", junior_actor),
             justification=justification,
         )
         await broadcast_event({"type": "governance_updated", "session": session})
@@ -344,6 +350,8 @@ async def dispatch_dossier_to_admin_phone(
         raise HTTPException(status_code=404, detail=f"Governance session {session_id} not found")
 
     origin = frontend_origin.rstrip("/")
+    if get_settings().protected:
+        origin = get_settings().PUBLIC_ORIGIN + "/demo"
     magic_url = (
         f"{origin}/?mode=mobile-admin&session={quote_plus(str(session['session_id']))}"
         f"&token={quote_plus(str(session['magic_link_token']))}&svc={quote_plus(str(session['target_service']))}"
@@ -366,12 +374,13 @@ async def dispatch_dossier_to_admin_phone(
             )
             payload = {"content": text_msg} if "discord" in clean_url.lower() else {"text": text_msg}
             async with httpx.AsyncClient(timeout=6.0, follow_redirects=False) as client:
-                await client.post(clean_url, json=payload)
+                response = await client.post(clean_url, json=payload)
+                response.raise_for_status()
             channels_dispatched.append("webhook_mobile_push")
         except WebhookSecurityError as sec_err:
             raise HTTPException(status_code=400, detail=str(sec_err))
         except Exception:
-            channels_dispatched.append("webhook_simulated")
+            channels_dispatched.append("webhook_unconfirmed")
 
     # 2. Dispatch HTML Email to Admin Phone if admin_email provided & SMTP configured
     if admin_email and admin_email.strip():
@@ -393,21 +402,24 @@ async def dispatch_dossier_to_admin_phone(
                     server.send_message(msg)
                 channels_dispatched.append(f"email_sent:{admin_email.strip()}")
             except Exception:
-                channels_dispatched.append(f"email_staged:{admin_email.strip()}")
+                channels_dispatched.append(f"email_unconfirmed:{admin_email.strip()}")
         else:
             channels_dispatched.append(f"email_magic_link_ready:{admin_email.strip()}")
 
+    delivered = any(c.startswith(("webhook_mobile_push", "email_sent:")) for c in channels_dispatched)
     session["audit_trail"].append(
         {
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "actor": "NotificationDispatcher",
-            "event": "MOBILE_DOSSIER_PUSHED_TO_PHONE",
-            "detail": f"Magic-Link dispatched ({', '.join(channels_dispatched) or 'qr_code_ready'})",
+            "event": "MOBILE_DOSSIER_PUSHED_TO_PHONE" if delivered else "MOBILE_DOSSIER_LINK_CREATED",
+            "detail": f"Magic-Link delivery status ({', '.join(channels_dispatched) or 'qr_code_ready'})",
         }
     )
 
+    if get_settings().REPLICA_MODE:
+        store.append_delivery(session_id,session["audit_trail"][-1])
     return {
-        "status": "dispatched",
+        "status": "dispatched" if delivered else "link_ready",
         "session_id": session_id,
         "magic_link_url": magic_url,
         "channels": channels_dispatched or ["qr_code_and_direct_link"],

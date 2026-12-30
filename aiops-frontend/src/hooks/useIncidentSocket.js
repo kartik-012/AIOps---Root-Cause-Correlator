@@ -55,6 +55,7 @@ export function useIncidentSocket(onEvent) {
       }
 
       ws.onclose = () => {
+        if (wsRef.current !== ws) return
         setIsConnected(false)
         if (!isUnmountedRef.current) {
           console.log('[WebSocket] Disconnected, attempting reconnect in 3s...')

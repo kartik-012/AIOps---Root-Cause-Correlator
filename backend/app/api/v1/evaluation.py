@@ -8,6 +8,13 @@ from app.models.schemas import EvaluationMetrics
 router = APIRouter()
 
 
+@router.post("/eval/stress")
+def run_generated_cascades():
+    """Measure generated single-origin graphs separately from the 30 curated cases."""
+    from app.engines.stress_suite import StressSuite
+    return StressSuite().summary()
+
+
 @router.post("/eval/run-scenarios", response_model=EvaluationMetrics)
 def run_evaluation_scenarios():
     """Run all 30 ground-truth injected scenarios through the real engines and return computed metrics."""
@@ -45,8 +52,16 @@ def run_evaluation_scenarios():
 @router.post("/eval/benchmark-100-node")
 def run_100_node_graph_scalability_benchmark(num_nodes: int = 100, iterations: int = 10):
     """Execute 100-node microservice DAG correlation scalability benchmark and return p50/p95/p99 latency."""
-    return EvaluationRunner.benchmark_100_node_graph_latency(
+    report = EvaluationRunner.benchmark_100_node_graph_latency(
         num_nodes=max(10, min(num_nodes, 500)),
         iterations=max(1, min(iterations, 50)),
     )
+    return {
+        **report,
+        "num_nodes": report["nodes"],
+        "num_edges": report["edges"],
+        "p50_latency_ms": report["p50_ms"],
+        "p95_latency_ms": report["p95_ms"],
+        "p99_latency_ms": report["p99_ms"],
+    }
 

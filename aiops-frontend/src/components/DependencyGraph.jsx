@@ -26,14 +26,17 @@ const EDGES_CONFIG = [
 
 export function DependencyGraph({ graphData, activeIncident, selectedService, onSelectService }) {
   const rootSvc = activeIncident?.root_cause_service_name || activeIncident?.root_cause_service || 'Postgres Primary'
-  const isPostgresOrPayment =
-    rootSvc.toLowerCase().includes('payment') ||
-    rootSvc.toLowerCase().includes('postgres') ||
-    rootSvc.toLowerCase().includes('db')
-
+  const registry = graphData?.nodes?.length && !activeIncident?.simulated
+  const normalize = s => String(s).toLowerCase().replaceAll(' ','-')
+  const nodes=registry?graphData.nodes.map((n,i,all)=>{
+    const a=i*2*Math.PI/all.length
+    return {...n,abbr:n.name.slice(0,3).toUpperCase(),cx:380+280*Math.cos(a),cy:120+87*Math.sin(a),r:21}
+  }):NODES_CONFIG
+  const edges=registry?graphData.edges.map(e=>({from:e.from??e.source,to:e.to??e.target})):EDGES_CONFIG
+  const alerted=new Set([rootSvc,...(activeIncident?.affected_services||[]).map(n=>n.service_name||n)].map(normalize))
   // Find node map for center coordinates
   const nodeMap = {}
-  NODES_CONFIG.forEach((n) => {
+  nodes.forEach((n) => {
     nodeMap[n.id] = n
   })
 
@@ -42,7 +45,7 @@ export function DependencyGraph({ graphData, activeIncident, selectedService, on
       <div className="graph-header">
         <div className="graph-title-group">
           <span className="eyebrow">TOPOLOGY CORRELATION</span>
-          <h2>Live Microservice Dependency Graph</h2>
+          <h2>{registry?'Service dependencies':'Sample service dependencies'}</h2>
         </div>
         <div className="legend">
           <span><em />Healthy Flow</span>
@@ -87,10 +90,11 @@ export function DependencyGraph({ graphData, activeIncident, selectedService, on
           </defs>
 
           {/* SVG Connection Lines directly connecting (cx, cy) to (cx, cy) */}
-          {EDGES_CONFIG.map((edge, idx) => {
+          {edges.map((edge, idx) => {
             const p1 = nodeMap[edge.from]
             const p2 = nodeMap[edge.to]
             if (!p1 || !p2) return null
+            if(registry) edge.hot=alerted.has(normalize(p1.name)) && alerted.has(normalize(p2.name))
 
             return (
               <g key={idx} className="edge-group">
@@ -133,14 +137,16 @@ export function DependencyGraph({ graphData, activeIncident, selectedService, on
           })}
 
           {/* SVG Nodes directly centered at exact (cx, cy) */}
-          {NODES_CONFIG.map((node) => {
-            const isRoot = node.isRoot && isPostgresOrPayment
-            const isSelected = selectedService === node.name
-            const displayName = node.isRoot ? rootSvc : node.name
+          {nodes.map((node) => {
+            const isRoot = normalize(node.name)===normalize(rootSvc)
+            const isSelected = normalize(selectedService) === normalize(node.name)
+            const displayName = node.name
 
             return (
               <g
                 key={node.id}
+                role="button" tabIndex={0} aria-label={'Inspect '+node.name}
+                onKeyDown={e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();onSelectService?.(displayName)}}}
                 className={`svg-node-group ${isRoot ? 'root-node-group' : ''} ${isSelected ? 'selected' : ''}`}
                 onClick={() => onSelectService && onSelectService(displayName)}
                 style={{ cursor: 'pointer' }}
@@ -192,7 +198,7 @@ export function DependencyGraph({ graphData, activeIncident, selectedService, on
                   y={node.cy + node.r + 15}
                   textAnchor="middle"
                   fill={isRoot ? '#fbbf24' : '#94a3b8'}
-                  fontFamily="'Space Grotesk', sans-serif"
+                  fontFamily="'Space Grotesk Variable', sans-serif"
                   fontWeight={isRoot ? '600' : '400'}
                   fontSize={isRoot ? '11' : '9.5'}
                   style={{ pointerEvents: 'none', userSelect: 'none' }}

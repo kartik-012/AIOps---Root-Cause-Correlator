@@ -8,6 +8,8 @@ from pydantic import BaseModel, field_validator
 from sqlalchemy import select
 
 from app.dependencies import DBSession
+from app.config import get_settings
+from app.api.v1.impact import get_impact
 from app.models.db_models import (
     Incident,
     Service,
@@ -81,8 +83,12 @@ def _resolve_slack_incident_context_sync(
     try:
         inc_uuid = uuid.UUID(incident_id)
         inc = db.scalar(select(Incident).where(Incident.id == inc_uuid))
-    except Exception:
+    except ValueError:
         pass
+    except Exception:
+        raise HTTPException(503, "Incident database unavailable") from None
+    if not inc and get_settings().protected:
+        raise HTTPException(404, "A stored incident is required")
 
     root_svc_name = "Payment Service"
     root_type = "db_connection_exhaustion"
@@ -91,8 +97,13 @@ def _resolve_slack_incident_context_sync(
     impact_val = 87.0
 
     if inc:
-        root_type = inc.root_cause_type or root_type
-        confidence = inc.confidence_at_detection or confidence
+        root_svc_name = "unknown"
+        root_type = inc.root_cause_type or "unknown"
+        confidence = inc.confidence_at_detection or 0.0
+        affected_names = []
+        assessment = get_impact(inc.id, db)
+        if not assessment.simulated:
+            impact_val = assessment.impact_score
         if inc.root_cause_service_id:
             svc = db.scalar(select(Service).where(Service.id == inc.root_cause_service_id))
             if svc:
@@ -155,8 +166,12 @@ def generate_post_mortem_report(payload: PostMortemRequest, db: DBSession):
     try:
         inc_uuid = uuid.UUID(payload.incident_id)
         inc = db.scalar(select(Incident).where(Incident.id == inc_uuid))
-    except Exception:
+    except ValueError:
         pass
+    except Exception:
+        raise HTTPException(503, "Incident database unavailable") from None
+    if not inc and get_settings().protected:
+        raise HTTPException(404, "A stored incident is required")
 
     root_svc_name = "payment-service"
     root_type = "db_connection_exhaustion"
@@ -170,8 +185,13 @@ def generate_post_mortem_report(payload: PostMortemRequest, db: DBSession):
     total_revenue_weight: float | None = None
 
     if inc:
-        root_type = inc.root_cause_type or root_type
-        confidence = inc.confidence_at_detection or confidence
+        root_svc_name = "unknown"
+        root_type = inc.root_cause_type or "unknown"
+        confidence = inc.confidence_at_detection or 0.0
+        affected_names = []
+        assessment = get_impact(inc.id, db)
+        if not assessment.simulated:
+            impact_val = assessment.impact_score
         start_time = inc.timestamp_start or start_time
         detected_time = inc.created_at
         end_time = inc.timestamp_end
@@ -226,7 +246,7 @@ def generate_post_mortem_report(payload: PostMortemRequest, db: DBSession):
         confidence=confidence,
         affected_services=affected_names,
         impact_score=impact_val,
-        timestamp_start=start_time,
+        timestamp_start=start_time if inc else None,
         timestamp_detected=detected_time,
         timestamp_end=end_time,
         anomalies=anomaly_evidence if anomaly_evidence else None,

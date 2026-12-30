@@ -1,0 +1,24 @@
+# Single service. Use only a free workspace without payment details.
+services:
+  - type: web
+    name: aiops-investigation
+    runtime: docker
+    dockerfilePath: ./Dockerfile.release
+    dockerContext: .
+    plan: free
+    autoDeployTrigger: "off"
+    healthCheckPath: /ready
+    envVars:
+      - {key: PORT, value: "8001"}
+      - {key: SECRET_KEY, generateValue: true}
+      - {key: DATABASE_URL, sync: false}
+      - {key: MFA_ENCRYPTION_KEY, sync: false}
+      - {key: AUTH_MODE, value: password}
+      - {key: LEGACY_OPERATOR, value: "false"}
+      - {key: REQUIRE_AUTH_FOR_MUTATIONS, value: "true"}
+      - {key: ALLOW_CHAOS, value: "false"}
+      - {key: REPLICA_MODE, value: "false"}
+      - {key: KAFKA_ENABLED, value: "false"}
+      - {key: COPILOT_PROVIDER, value: "off"}
+      - {key: OPENBLAS_NUM_THREADS, value: "1"}
+      - {key: OMP_NUM_THREADS, value: "1"}

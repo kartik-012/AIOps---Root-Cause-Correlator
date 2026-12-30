@@ -1,0 +1,27 @@
+.copilot {--green:var(--lime,#b6f582);--soft:var(--dim,#b4c7d4);--stroke:var(--line,#354754);font-size:14px;overflow-wrap:anywhere;line-height:1.5}
+.copilot .co-status,.copilot .co-context,.copilot .co-busy{display:flex;gap:8px;align-items:center}
+.copilot .co-status{color:var(--green);font-weight:600}
+.copilot .co-status button,.copilot .co-busy button{margin-left:auto;color:var(--soft);font-size:13px;text-decoration:underline;text-underline-offset:4px;padding:6px}
+.copilot .co-context{color:var(--soft);font:12px 'IBM Plex Mono',monospace;margin:8px 0 18px}
+.copilot .co-prompts{display:flex;flex-wrap:wrap;gap:7px}
+.copilot .co-prompts button{font-size:13px;border:1px solid var(--stroke);background:transparent;padding:7px 10px;border-radius:7px;color:inherit;text-align:left}
+.copilot .co-prompts button:is(:hover,[aria-pressed=true]){color:var(--green);border-color:currentColor;transform:translateY(-1px)}
+.copilot button:disabled{opacity:.55;cursor:default}
+.copilot .co-reply{border-left:2px solid var(--green);padding:8px 14px;margin:20px 0;max-height:37svh;overflow:auto;background:#72d59808}
+.copilot .co-reply>div{animation:co-in .3s ease-out}
+.copilot .co-reply p,.copilot>p{font-size:15px;line-height:1.55;color:inherit;margin:6px 0 8px;max-width:none}
+.copilot .co-reply strong{display:block;margin-bottom:8px}
+.copilot .co-reply summary,.copilot .co-jump{cursor:pointer;color:var(--green);font-size:13px}
+.copilot .co-fact{border-top:1px solid var(--stroke);margin:10px 0;padding:10px 0 0}
+.copilot .co-fact p{color:var(--soft);font-size:13px}
+.copilot small{color:var(--soft);font-size:12px}
+.copilot .co-fact small{color:var(--green)}
+.copilot form{display:flex;align-items:center;gap:8px;margin-bottom:9px}
+.copilot form input{flex:1;min-width:0;color:inherit;font:inherit;border:1px solid var(--stroke);background:#7f98900a;padding:12px;border-radius:7px}
+.copilot form button[aria-label=Ask]{background:var(--green);border-radius:8px;display:grid;place-items:center;width:44px;height:44px;color:var(--base,#071319)}
+.copilot .co-busy svg{animation:co-spin 1s linear infinite}
+@keyframes co-spin{to{transform:rotate(360deg)}}
+@keyframes co-in{from{opacity:0;translate:0 6px}}
+.investigation dialog.helper{max-height:92svh;overflow:auto}
+.investigation .helper h3{margin:12px 0 8px}
+.investigation .helper .copilot form{gap:8px}

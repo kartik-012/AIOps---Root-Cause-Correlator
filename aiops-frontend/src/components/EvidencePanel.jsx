@@ -3,7 +3,7 @@ import { motion, AnimatePresence } from 'framer-motion'
 import { api } from '../hooks/useApi'
 import { sound } from '../utils/audio'
 
-export function EvidencePanel({ explanation, onEvidenceClick }) {
+export function EvidencePanel({ simulated, explanation, onEvidenceClick }) {
   const [activeTab, setActiveTab] = useState('evidence') // 'evidence' | 'trace' | 'ebpf'
   const [traceReport, setTraceReport] = useState(null)
   const [ebpfReport, setEbpfReport] = useState(null)
@@ -20,9 +20,9 @@ export function EvidencePanel({ explanation, onEvidenceClick }) {
 
   const evidenceItems = useMemo(() => {
     return explanation?.evidence && explanation.evidence.length > 0
-      ? explanation.evidence.map((e) => (typeof e === 'string' ? { text: e, time: 'VERIFIED' } : e))
-      : defaultEvidence
-  }, [explanation])
+      ? explanation.evidence.map((e) => (typeof e === 'string' ? { text: e, time: simulated?'EXAMPLE':'EVIDENCE' } : e))
+      : defaultEvidence.map(e=>({...e,time:'EXAMPLE'}))
+  }, [explanation,simulated])
 
   const loadTraceWaterfall = async () => {
     setLoadingTrace(true)
@@ -193,6 +193,7 @@ export function EvidencePanel({ explanation, onEvidenceClick }) {
         </div>
       </div>
 
+      {activeTab !== 'evidence' && <small>Training example · payment-service</small>}
       <AnimatePresence mode="wait">
         {activeTab === 'evidence' && (
           <motion.div

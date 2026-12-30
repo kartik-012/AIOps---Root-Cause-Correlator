@@ -106,6 +106,7 @@ class AffectedServiceOut(BaseModel):
 class IncidentSummary(BaseModel):
     """Summary of a correlated incident (returned in lists)."""
     incident_id: uuid.UUID
+    simulated: bool = False
     root_cause_service: str | None = None
     root_cause_service_id: uuid.UUID | None = None
     root_cause_type: str | None = None
@@ -113,11 +114,13 @@ class IncidentSummary(BaseModel):
     affected_services: list[str] = []
     is_multi_root_cause: bool = False
     timestamp_start: datetime | None = None
+    timestamp_end: datetime | None = None
 
 
 class CorrelationRunResponse(BaseModel):
     """Response from POST /correlation/run."""
     incidents: list[IncidentSummary]
+    simulated: bool = False
 
 
 class IncidentDetail(BaseModel):
@@ -125,6 +128,7 @@ class IncidentDetail(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
     id: uuid.UUID
+    simulated: bool = False
     timestamp_start: datetime
     timestamp_end: datetime | None = None
     root_cause_service_id: uuid.UUID | None = None
@@ -174,6 +178,7 @@ class BlastRadiusPredictionOut(BaseModel):
 
 class BlastRadiusResponse(BaseModel):
     """Response for blast radius prediction."""
+    simulated: bool = False
     predictions: list[BlastRadiusPredictionOut]
 
 
@@ -207,6 +212,7 @@ class CounterfactualResponse(BaseModel):
 
 class ImpactResponse(BaseModel):
     """Business impact score for an incident."""
+    simulated: bool = False
     impact_score: float
     severity: str
     revenue_weighted: bool = True
@@ -218,6 +224,7 @@ class ImpactResponse(BaseModel):
 
 class ExplainResponse(BaseModel):
     """Structured explanation of an incident."""
+    simulated: bool = False
     summary: str
     evidence: list[str]
 

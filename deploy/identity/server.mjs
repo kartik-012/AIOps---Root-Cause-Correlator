@@ -20,6 +20,7 @@ const provider = new Provider(issuer, {
     grant_types: ['authorization_code'], response_types: ['code'],
     token_endpoint_auth_method: 'client_secret_basic', id_token_signed_response_alg:'RS256' }],
   jwks: { keys: [{ ...key, use:'sig', alg:'RS256' }] },
+  claims: { openid: ['sub', 'amr'] },
   responseTypes: ['code'], scopes: ['openid'], pkce: { required: () => true },
   features: { devInteractions: { enabled: false }, registration: { enabled: false } },
   cookies: { keys: [COOKIE_KEY], long: {secure:true}, short: {secure:true} },

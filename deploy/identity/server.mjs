@@ -65,6 +65,8 @@ async function handler(req, res) {
   if (req.headers.host !== new URL(issuer).host) return res.writeHead(400).end()
   if (req.url === '/') return res.writeHead(302,{Location:WORKSPACE_ORIGIN+'/demo'}).end()
   if (!req.url.startsWith('/signin/')) return protocol(req,res)
+  // A no-referrer policy strips Origin from browser form posts. Preserve it only on this host.
+  res.setHeader('Referrer-Policy','same-origin')
   res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   const {uid, prompt, params, session} = await provider.interactionDetails(req,res)
   if (req.url !== '/signin/' + uid || params.client_id !== clientId || params.scope !== 'openid')

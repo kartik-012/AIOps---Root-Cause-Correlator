@@ -1,0 +1,94 @@
+{
+  "scope": "HTTP response configuration only. Hosted MDN assessment for entry page. Local MDN HTTP Observatory 1.7.2 against live responses for all four URLs. No penetration test or certification.",
+  "hosted": {
+    "id": 143628762,
+    "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com",
+    "algorithm_version": 6,
+    "scanned_at": "2026-12-31T04:25:24.848Z",
+    "error": null,
+    "grade": "A+",
+    "score": 120,
+    "status_code": 200,
+    "tests_failed": 0,
+    "tests_passed": 12,
+    "tests_quantity": 12
+  },
+  "local": {
+    "https://aiops-entry.onrender.com/": {
+      "grade": "A+",
+      "score": 120,
+      "status": 200,
+      "tests": {
+        "content-security-policy": "csp-implemented-with-no-unsafe-default-src-none",
+        "cookies": "cookies-not-found",
+        "cross-origin-embedder-policy": "coep-not-implemented",
+        "cross-origin-opener-policy": "coop-not-implemented",
+        "cross-origin-resource-sharing": "cross-origin-resource-sharing-not-implemented",
+        "redirection": "redirection-to-https",
+        "referrer-policy": "referrer-policy-private",
+        "strict-transport-security": "hsts-implemented-max-age-at-least-six-months",
+        "subresource-integrity": "sri-not-implemented-but-all-scripts-loaded-from-secure-origin",
+        "x-content-type-options": "x-content-type-options-nosniff",
+        "x-frame-options": "x-frame-options-implemented-via-csp",
+        "cross-origin-resource-policy": "corp-not-implemented"
+      }
+    },
+    "https://aiops-investigation.onrender.com/demo": {
+      "grade": "A+",
+      "score": 130,
+      "status": 200,
+      "tests": {
+        "content-security-policy": "csp-implemented-with-unsafe-inline-in-style-src-only",
+        "cookies": "cookies-not-found",
+        "cross-origin-embedder-policy": "coep-not-implemented",
+        "cross-origin-opener-policy": "coop-implemented-with-same-origin",
+        "cross-origin-resource-sharing": "cross-origin-resource-sharing-not-implemented",
+        "redirection": "redirection-to-https",
+        "referrer-policy": "referrer-policy-private",
+        "strict-transport-security": "hsts-implemented-max-age-at-least-six-months",
+        "subresource-integrity": "sri-not-implemented-but-all-scripts-loaded-from-secure-origin",
+        "x-content-type-options": "x-content-type-options-nosniff",
+        "x-frame-options": "x-frame-options-implemented-via-csp",
+        "cross-origin-resource-policy": "corp-implemented-with-same-origin"
+      }
+    },
+    "https://aiops-recovery-room.onrender.com/demo": {
+      "grade": "A+",
+      "score": 130,
+      "status": 200,
+      "tests": {
+        "content-security-policy": "csp-implemented-with-unsafe-inline-in-style-src-only",
+        "cookies": "cookies-not-found",
+        "cross-origin-embedder-policy": "coep-not-implemented",
+        "cross-origin-opener-policy": "coop-implemented-with-same-origin",
+        "cross-origin-resource-sharing": "cross-origin-resource-sharing-not-implemented",
+        "redirection": "redirection-to-https",
+        "referrer-policy": "referrer-policy-private",
+        "strict-transport-security": "hsts-implemented-max-age-at-least-six-months",
+        "subresource-integrity": "sri-not-implemented-but-all-scripts-loaded-from-secure-origin",
+        "x-content-type-options": "x-content-type-options-nosniff",
+        "x-frame-options": "x-frame-options-implemented-via-csp",
+        "cross-origin-resource-policy": "corp-implemented-with-same-origin"
+      }
+    },
+    "https://aiops-review-identity.onrender.com/.well-known/openid-configuration": {
+      "grade": "A+",
+      "score": 120,
+      "status": 200,
+      "tests": {
+        "content-security-policy": "csp-implemented-with-unsafe-inline-in-style-src-only",
+        "cookies": "cookies-not-found",
+        "cross-origin-embedder-policy": "coep-not-implemented",
+        "cross-origin-opener-policy": "coop-not-implemented",
+        "cross-origin-resource-sharing": "cross-origin-resource-sharing-implemented-with-restricted-access",
+        "redirection": "redirection-to-https",
+        "referrer-policy": "referrer-policy-private",
+        "strict-transport-security": "hsts-implemented-max-age-at-least-six-months",
+        "subresource-integrity": "sri-not-implemented-response-not-html",
+        "x-content-type-options": "x-content-type-options-nosniff",
+        "x-frame-options": "x-frame-options-implemented-via-csp",
+        "cross-origin-resource-policy": "corp-implemented-with-same-origin"
+      }
+    }
+  }
+}

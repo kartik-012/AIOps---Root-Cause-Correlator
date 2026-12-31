@@ -10,6 +10,8 @@ class Settings(BaseSettings):
     """Application settings loaded from environment variables."""
 
     DATABASE_URL: str = "postgresql://aiops:aiops_secret@localhost:5433/aiops_db"
+    WRITER_URL: str = ""
+    MIRROR_URL: str = ""
     DATABASE_STANDBY_HOST: str = ""
     REDIS_URL: str = "redis://localhost:6380/0"
     CELERY_BROKER_URL: str = "redis://localhost:6380/1"

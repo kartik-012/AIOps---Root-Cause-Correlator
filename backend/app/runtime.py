@@ -21,6 +21,9 @@ HEAD = "cc712e0e621f"
 
 
 def validate_release(settings):
+    if settings.WRITER_URL or settings.MIRROR_URL:
+        from app.services.writer import validate
+        validate(settings)
     if settings.ARCHIVE_URL:
         from app.services.continuity import validate_target
         if not settings.protected or not settings.MULTI_USER or settings.RECOVERY_ONLY:
@@ -131,6 +134,11 @@ def database_status():
                        AND NOT has_table_privilege(current_user,'public.workspace_sessions','SELECT')
                 """)):
                     return {"ready": False, "database": "unsafe recovery permissions"}
+                if get_settings().ARCHIVE_VIEW and not session.scalar(text("""
+                    SELECT EXISTS (SELECT 1 FROM recovery.snapshot WHERE singleton
+                        AND captured_at BETWEEN now() - interval '24 hours' AND now()+interval '1 minute')
+                """)):
+                    return {"ready": False, "database": "expired snapshot"}
                 writable = session.scalar(text(
                     "SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off'"
                 ))
@@ -144,6 +152,7 @@ def database_status():
                 return {
                     "ready": bool(writable and revision == HEAD and vector and index),
                     "writable": bool(writable),
+                    "writer": getattr(getattr(get_session_factory(), "writer", None), "active", "direct"),
                     "database": dialect,
                     "pgvector": vector,
                     "migration": revision,

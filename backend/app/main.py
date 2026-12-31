@@ -217,7 +217,14 @@ async def add_process_time_header(request, call_next):
     """Inject high-resolution latency header into HTTP response for SRE observability."""
     import time
     start_time = time.perf_counter()
-    response = await call_next(request)
+    from sqlalchemy.exc import SQLAlchemyError
+    try:
+        response = await call_next(request)
+    except SQLAlchemyError:
+        if not settings.WRITER_URL:
+            raise
+        return JSONResponse({"detail":"Writer unavailable. Check the recorded state before resubmitting."},
+                            status_code=503, headers={"Retry-After":"5"})
     if (settings.ARCHIVE_URL and getattr(request.state, "user", None)
             and 200 <= response.status_code < 300):
         request.app.state.publisher.request(changed=request.method in {"POST","PUT","PATCH","DELETE"}

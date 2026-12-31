@@ -89,7 +89,11 @@ class Publisher:
             await asyncio.sleep(2)
             self.dirty = False
             try:
-                await asyncio.to_thread(publish, self.settings.DATABASE_URL, self.settings.ARCHIVE_URL)
+                source = self.settings.DATABASE_URL
+                if getattr(self.settings, "WRITER_URL", None) and isinstance(self.settings.WRITER_URL, str):
+                    # The committed standby image is authoritative before and after promotion.
+                    source = self.settings.WRITER_URL
+                await asyncio.to_thread(publish, source, self.settings.ARCHIVE_URL)
                 self.next_check = time.monotonic() + 300
             except Exception:
                 log.warning("Archive refresh failed. Retaining last committed snapshot.")

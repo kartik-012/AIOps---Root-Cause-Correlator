@@ -152,6 +152,8 @@ def session_info(request: Request):
         "user": user,
         "mode": settings.AUTH_MODE,
         "authenticator": bool(settings.MFA_ENCRYPTION_KEY),
+        "recovery": settings.RECOVERY_ONLY,
+        "recovery_origin": settings.RECOVERY_ORIGIN,
     }
 
 
@@ -177,6 +179,14 @@ def login(body: Credentials, request: Request, response: Response, db: DBSession
             .mappings()
             .first()
         )
+        if settings.HARDEN_LOGIN:
+            # Serialize attempts on each existing account and count committed denials across restarts.
+            attempts = db.scalar(text("""SELECT count(*) FROM (
+              SELECT 1 FROM workspace_audit WHERE actor=:actor AND action IN ('login','mfa.verify')
+              AND outcome='denied' AND happened_at > now()-interval '5 minutes' LIMIT 8
+            ) recent"""), {"actor":body.username})
+            if attempts >= 8:
+                raise HTTPException(429, "Too many attempts. Try again later.", headers={"Retry-After":"300"})
         valid = matches(row["password_hash"] if row else dummy, body.password.get_secret_value())
     finally:
         hash_slots.release()
@@ -198,6 +208,8 @@ def login(body: Credentials, request: Request, response: Response, db: DBSession
 
 def issue_session(db, request, response, username, role, method, mfa):
     settings = get_settings()
+    duration = (900 if settings.RECOVERY_ONLY else
+                3600 if settings.HARDEN_LOGIN and role == "admin" else SESSION_SECONDS)
     token = secrets.token_urlsafe(32)
     cookie = cookie_name(settings)
     old = request.cookies.get(cookie, "")
@@ -212,7 +224,7 @@ def issue_session(db, request, response, username, role, method, mfa):
             "key": digest(token),
             "name": username,
             "method": method,
-            "expires": datetime.now(timezone.utc) + timedelta(seconds=SESSION_SECONDS),
+            "expires": datetime.now(timezone.utc) + timedelta(seconds=duration),
         },
     )
     audit(db, username, "login", method)
@@ -220,7 +232,7 @@ def issue_session(db, request, response, username, role, method, mfa):
     response.set_cookie(
         cookie,
         token,
-        max_age=SESSION_SECONDS,
+        max_age=duration,
         path="/",
         httponly=True,
         secure=settings.protected,

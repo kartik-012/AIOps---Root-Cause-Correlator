@@ -43,7 +43,11 @@ async def lifespan(app: FastAPI):
         if settings.COPILOT_PROVIDER == "semantic":
             import asyncio
             from app.services.semantic import embed
-            await asyncio.to_thread(embed, "startup")
+            try:
+                await asyncio.to_thread(embed, "startup")
+            except Exception:
+                import logging
+                logging.getLogger(__name__).warning("Encoder unavailable. Exact evidence lookup remains available.")
         if settings.KAFKA_JOURNAL and not (settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED and not settings.REPLICA_MODE):
             raise RuntimeError("Kafka history requires a single embedded broker")
         if settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED:
@@ -57,8 +61,19 @@ async def lifespan(app: FastAPI):
 async def services_lifespan(app: FastAPI):
     """Application lifespan context manager with automatic DB auto-seeding."""
     validate_release(settings)
-    if settings.protected and not database_status()["ready"]:
-        raise RuntimeError("Database unavailable or migrations incomplete")
+    if settings.protected:
+        import asyncio
+        # A sleeping database may take longer than the first connection timeout.
+        for delay in (0, 1, 2, 4):
+            if delay:
+                await asyncio.sleep(delay)
+            status = await asyncio.to_thread(database_status)
+            if status["ready"]:
+                break
+            if status.get("database") != "unavailable":
+                raise RuntimeError("Database configuration or schema not ready")
+        else:
+            raise RuntimeError("Database unavailable after startup retries")
     try:
         session_factory = get_session_factory(settings)
         with session_factory() as session:

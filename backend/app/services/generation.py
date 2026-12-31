@@ -1,12 +1,14 @@
 """Draft an answer from selected evidence using the private Qwen endpoint."""
 import asyncio
 import re
+from time import monotonic
 import httpx
 
 from app.services.copilot import InferenceUnavailable, validated_reply
 
 MODEL = "Qwen2.5-0.5B"
 slot = asyncio.Lock()
+retry_after = 0.0
 
 
 def enabled(settings):
@@ -42,7 +44,24 @@ def check_draft(text, facts, key):
         or ("detection" in text.lower() and not re.search(r"does not measure detection time",text,re.I))
     ):
         raise InferenceUnavailable()
+    # Check the relationship between each measurement and its meaning.
+    if fact.title == "Request trace":
+        for amount, label in (("1320", r"acquir|connection|pool"),("12", r"quer|postgres|sql"),("1900", r"checkout|total")):
+            if not re.search(r"\b"+amount+r"\s*(?:ms|milliseconds?)\b", text, re.I):
+                raise InferenceUnavailable()
+            clause = next((p for p in re.split(r"[,.;]|\band\b",text,flags=re.I)
+                           if re.search(r"\b"+amount+r"\b",p)), "")
+            if not re.search(label, clause, re.I):
+                raise InferenceUnavailable()
+    if fact.title == "Alert sequence" and not re.search(r"does not measure detection time",text,re.I):
+        raise InferenceUnavailable()
     if fact.title == "Correlation":
+        cause = fact.text.partition(". Cause: ")[2].partition(". Confidence:")[0].strip()
+        confidence = re.search(r"Confidence: (\d+(?:\.\d+)?%)",fact.text)
+        if not cause or cause.casefold() not in text.casefold() or (
+            confidence and not re.search(r"(?<![\d.])"+re.escape(confidence[1]),text)
+        ) or re.search(r"\b(?:no|not|never|unrelated|without|instead|definitely|proven|only)\b", text, re.I):
+            raise InferenceUnavailable()
         name = fact.text.split("Suspected origin: ",1)[-1].split(". Cause:",1)[0]
         if (name.lower() not in text.lower() or
                 not re.search(r"likely|suspect|possible|may |could ",text,re.I)):
@@ -59,11 +78,19 @@ def check_draft(text, facts, key):
 
 
 async def generate(settings, facts, evidence, transport=None):
+    global retry_after
     if not evidence["citations"]:
         return evidence
+    if retry_after > monotonic():
+        return {**evidence, "fallback": "generator_cooling"}
     if slot.locked():
         return {**evidence, "fallback": "generator_busy"}
     key = evidence["citations"][0]
+    # Sensitive data, historical comparisons and safety decisions stay verbatim.
+    if len(evidence["citations"]) != 1 or facts[key-1].title in {"Review", "Approval gate", "pgvector history"}:
+        return {**evidence, "fallback":"exact_required"}
+    if re.search(r"(?i)\b(?:bearer|password|token|secret|api[-_ ]?key)\b|://|[\w.+-]+@[\w.-]+", facts[key-1].text):
+        return {**evidence, "fallback":"exact_required"}
     try:
         async with slot, asyncio.timeout(95):
             async with httpx.AsyncClient(timeout=90, trust_env=False, transport=transport) as client:
@@ -78,6 +105,9 @@ async def generate(settings, facts, evidence, transport=None):
                 answer = check_draft(item["message"]["content"], facts, key)
                 return {**answer, "mode":"generative", "provider":"qwen", "model":MODEL,
                         "selection":key, "evidence":evidence["answer"]}
-    except (httpx.HTTPError, TimeoutError, KeyError, IndexError, ValueError,
+    except (httpx.HTTPError, TimeoutError):
+        retry_after = monotonic() + 45
+        return {**evidence, "fallback":"generator_unavailable"}
+    except (KeyError, IndexError, ValueError,
             AttributeError, TypeError, InferenceUnavailable):
         return {**evidence, "fallback":"no_verified_draft"}

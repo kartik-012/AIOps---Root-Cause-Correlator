@@ -13,6 +13,18 @@ from app.dependencies import get_session_factory
 from app.identity import ROLES, audit, cookie_name, digest, identity
 
 
+def recovery_allowed(path, method):
+    if method == "GET":
+        return path in {
+            "/api/v1/auth/session", "/api/v1/auth/oidc/callback", "/api/v1/incidents",
+            "/api/v1/copilot/status",
+        } or bool(re.fullmatch(r"/api/v1/investigations/[a-fA-F0-9-]{36}", path))
+    return method == "POST" and path in {
+        "/api/v1/auth/oidc/start", "/api/v1/auth/logout", "/api/v1/auth/revoke",
+        "/api/v1/copilot/ask",
+    }
+
+
 def access_level(path, method):
     if path in {"/graphql", "/graphql/", "/ws/incidents", "/api/v1/ws/incidents"}:
         return "viewer"  # GraphQL checks each mutation independently.
@@ -143,6 +155,8 @@ async def enforce(app, settings, scope, receive, send, legacy):
 
     if read and (path in {"/health", "/ready", "/demo", "/demo/"} or path.startswith("/assets/")):
         return await app(scope, receive, send)
+    if settings.RECOVERY_ONLY and not recovery_allowed(path, method):
+        return await deny(403, "Recovery workspace is read-only")
     if not settings.protected and headers.get("host") not in {
         "127.0.0.1:8001",
         "localhost:8001",
@@ -155,7 +169,7 @@ async def enforce(app, settings, scope, receive, send, legacy):
         return await deny(403, "A trusted Origin header is required")
     if not read and not ws and not legacy and headers.get("sec-fetch-site") == "cross-site":
         return await deny(403)
-    if path.startswith("/api/v1/auth/") and not read:
+    if (path.startswith("/api/v1/auth/") or path == "/api/v1/copilot/ask") and not read:
         length = headers.get("content-length", "0")
         if (
             headers.get("transfer-encoding")

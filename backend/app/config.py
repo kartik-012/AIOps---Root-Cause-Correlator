@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     LEGACY_OPERATOR: bool = False
     REPLICA_MODE: bool = False
     OIDC_CA_FILE: str = ""
+    RECOVERY_ONLY: bool = False
+    RECOVERY_ORIGIN: str = ''
+    HARDEN_LOGIN: bool = False
     AUTH_MODE: Literal["password", "hybrid", "sso"] = "password"
     OIDC_END_SESSION: str = ''
     OIDC_ISSUER: str = ""

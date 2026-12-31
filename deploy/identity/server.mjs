@@ -27,12 +27,20 @@ for (const user of JSON.parse(process.env.ADDITIONAL_IDENTITIES || '[]')) {
   accounts.set(user.username,user)
   subjects.add(user.subject)
 }
+const clients = new Map([[clientId,{origin:WORKSPACE_ORIGIN, secret:CLIENT_SECRET}]])
+const {RECOVERY_ORIGIN, RECOVERY_CLIENT_SECRET} = process.env
+if (RECOVERY_ORIGIN || RECOVERY_CLIENT_SECRET) {
+  if (!/^https:\/\/[a-z0-9.-]+$/.test(RECOVERY_ORIGIN) || !RECOVERY_CLIENT_SECRET ||
+      RECOVERY_CLIENT_SECRET.length < 40 || RECOVERY_CLIENT_SECRET === CLIENT_SECRET ||
+      RECOVERY_ORIGIN === WORKSPACE_ORIGIN) throw Error('Invalid recovery client')
+  clients.set('aiops-recovery',{origin:RECOVERY_ORIGIN,secret:RECOVERY_CLIENT_SECRET})
+}
 const provider = new Provider(issuer, {
   adapter: Adapter,
-  clients: [{ client_id: clientId, client_secret: CLIENT_SECRET,
-    redirect_uris: [WORKSPACE_ORIGIN + '/api/v1/auth/oidc/callback'],
+  clients: Array.from(clients, ([id,client]) => ({ client_id: id, client_secret: client.secret,
+    redirect_uris: [client.origin + '/api/v1/auth/oidc/callback'],
     grant_types: ['authorization_code'], response_types: ['code'],
-    token_endpoint_auth_method: 'client_secret_basic', id_token_signed_response_alg:'RS256' }],
+    token_endpoint_auth_method: 'client_secret_basic', id_token_signed_response_alg:'RS256' })),
   jwks: { keys: [{ ...key.export({format:'jwk'}), use:'sig', alg:'RS256' }] },
   claims: { openid: ['sub', 'amr'] },
   responseTypes: ['code'], scopes: ['openid'], pkce: { required: () => true },
@@ -63,15 +71,18 @@ let checking = false
 async function authenticate(fields) {
   const now = Date.now()
   const account = accounts.get(fields.get('username'))
-  if (checking || !account || !(await attempt(account.subject))) return false
-  const otp = new TOTP({secret:account.secret})
+  if (checking) return false
   checking = true
   try {
-    const hash = await derive(fields.get('password') || '', account.salt, 32, {N:32768, maxmem:64*1024*1024})
+    // Unknown usernames share one bounded bucket and still pay the password verification cost.
+    const candidate = account || accounts.get('reviewer')
+    if (!(await attempt(account?.subject || 'unknown'))) return false
+    const otp = new TOTP({secret:candidate.secret})
+    const hash = await derive(fields.get('password') || '', candidate.salt, 32, {N:32768, maxmem:64*1024*1024})
     const token = fields.get('code') || ''
     const delta = /^\d{6}$/.test(token) ? otp.validate({token, timestamp:now, window:1}) : null
     const step = Math.floor(now / 30000) + delta
-    if (!timingSafeEqual(hash, Buffer.from(account.digest,'hex'))
+    if (!timingSafeEqual(hash, Buffer.from(candidate.digest,'hex')) || !account
         || delta === null) return false
     return await acceptStep(account.subject,step) ? account.subject : false
   } finally { checking = false }
@@ -82,6 +93,8 @@ async function handler(req, res) {
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('X-Frame-Options','DENY')
+  res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()')
+  res.setHeader('Cross-Origin-Resource-Policy','same-origin')
   res.setHeader('Strict-Transport-Security','max-age=31536000')
   if (req.url === '/healthz') return res.end('ok')
   if (req.headers.host !== new URL(issuer).host) return res.writeHead(400).end()
@@ -91,10 +104,10 @@ async function handler(req, res) {
   res.setHeader('Referrer-Policy','same-origin')
   res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   const {uid, prompt, params, session} = await provider.interactionDetails(req,res)
-  if (req.url !== '/signin/' + uid || params.client_id !== clientId || params.scope !== 'openid')
+  if (req.url !== '/signin/' + uid || !clients.has(params.client_id) || params.scope !== 'openid')
     return res.writeHead(400).end()
   if (prompt.name === 'consent' && subjects.has(session?.accountId) && req.method === 'GET') {
-    const grant = new provider.Grant({accountId:session.accountId,clientId})
+    const grant = new provider.Grant({accountId:session.accountId,clientId:params.client_id})
     grant.addOIDCScope('openid')
     return provider.interactionFinished(req,res,{consent:{grantId:await grant.save()}},{mergeWithLastSubmission:true})
   }

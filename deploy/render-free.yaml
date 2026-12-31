@@ -13,6 +13,7 @@ services:
       - {key: SECRET_KEY, generateValue: true}
       - {key: DATABASE_URL, sync: false}
       - {key: MFA_ENCRYPTION_KEY, sync: false}
+      - {key: HARDEN_LOGIN, value: "true"}
       - {key: AUTH_MODE, value: password}
       - {key: LEGACY_OPERATOR, value: "false"}
       - {key: REQUIRE_AUTH_FOR_MUTATIONS, value: "true"}

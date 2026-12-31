@@ -14,12 +14,25 @@ from starlette.responses import JSONResponse
 from starlette.exceptions import HTTPException
 
 from app.dependencies import get_session_factory
+from app.config import get_settings
 from app.security import MutationRateLimiter
 
 HEAD = "cc712e0e621f"
 
 
 def validate_release(settings):
+    if settings.RECOVERY_ONLY and not (
+        settings.protected and settings.MULTI_USER and settings.AUTH_MODE == "sso"
+        and not settings.KAFKA_ENABLED and not settings.SEED_TRAINING_DATA
+        and not settings.REPLICA_MODE and not settings.ALLOW_CHAOS and not settings.LEGACY_OPERATOR
+        and make_url(settings.DATABASE_URL).username == "aiops_recovery"
+        and settings.OIDC_CLIENT_ID == "aiops-recovery"
+    ):
+        raise RuntimeError("Recovery requires isolated SSO, a restricted database login and no producers")
+    if settings.RECOVERY_ORIGIN and not re.fullmatch(r"https://[a-z0-9.-]+", settings.RECOVERY_ORIGIN):
+        raise RuntimeError("Invalid recovery origin")
+    if settings.GENERATION_URL and not re.fullmatch(r"https://[a-z0-9.-]+", settings.GENERATION_URL):
+        raise RuntimeError("Generation requires an HTTPS origin")
     if settings.REPLICA_MODE and (not settings.protected or not settings.MULTI_USER or settings.LEGACY_OPERATOR):
         raise RuntimeError("Replicas require a protected multi-user release without legacy access")
     if settings.MFA_ENCRYPTION_KEY:
@@ -102,6 +115,13 @@ def database_status():
             dialect = session.get_bind().dialect.name
             session.execute(text("SELECT 1 FROM incidents LIMIT 1"))
             if dialect == "postgresql":
+                if get_settings().RECOVERY_ONLY and not session.scalar(text("""
+                    SELECT current_user='aiops_recovery' AND current_schema()='recovery'
+                       AND NOT has_table_privilege(current_user,'public.incidents','UPDATE')
+                       AND NOT has_table_privilege(current_user,'public.workspace_users','SELECT')
+                       AND NOT has_table_privilege(current_user,'public.workspace_sessions','SELECT')
+                """)):
+                    return {"ready": False, "database": "unsafe recovery permissions"}
                 writable = session.scalar(text(
                     "SELECT NOT pg_is_in_recovery() AND current_setting('transaction_read_only') = 'off'"
                 ))
@@ -179,6 +199,8 @@ class OperatorGate:
                     out["Referrer-Policy"] = "no-referrer"
                     out["X-Content-Type-Options"] = "nosniff"
                     out["X-Frame-Options"] = "DENY"
+                    out["Cross-Origin-Resource-Policy"] = "same-origin"
+                    out["Cross-Origin-Opener-Policy"] = "same-origin"
                     out["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
                     policy = (
                         "frame-ancestors 'none'; object-src 'none'; base-uri 'self'; form-action 'self'"

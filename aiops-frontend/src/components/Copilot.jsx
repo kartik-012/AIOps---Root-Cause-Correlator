@@ -181,6 +181,8 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
                 <small>
                   {message}{' '}
                   {shown.fallback === 'generator_busy' ? 'Generator busy. ' :
+                    shown.fallback === 'exact_required' ? 'Quoting the original record. ' :
+                    shown.fallback === 'generator_cooling' ? 'Generator reconnecting. ' :
                     shown.fallback ? 'No verified draft. ' : ''}
                   {shown.local || shown.mode === 'lookup'
                     ? 'Evidence lookup'

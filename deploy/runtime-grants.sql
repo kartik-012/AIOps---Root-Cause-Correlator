@@ -19,4 +19,6 @@ CREATE TABLE IF NOT EXISTS public.kafka_records (
 GRANT SELECT, INSERT, DELETE ON public.kafka_records TO aiops_app;
 GRANT UPDATE (published_at, handled_at) ON public.kafka_records TO aiops_app;
 GRANT USAGE ON SEQUENCE public.kafka_records_id_seq TO aiops_app;
+CREATE INDEX IF NOT EXISTS workspace_login_denials ON workspace_audit(actor,happened_at)
+ WHERE outcome='denied' AND action IN ('login','mfa.verify');
 COMMIT;

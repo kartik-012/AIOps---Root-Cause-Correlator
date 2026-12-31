@@ -141,18 +141,27 @@ def selected_reply(value, facts, question):
     chosen = next((i for i, f in enumerate(facts, 1) if STARTS[f.title] == opening), 0)
     if not chosen and opening != "Insufficient evidence":
         raise InferenceUnavailable()
+    # The available incident facts contain no user credentials, personnel or financial ledger.
+    if re.search(r"\b(?:passwords?|secrets?|api[- ]?keys?|credentials?|access tokens?|"
+                 r"who (?:owns?|approved|authorized|deployed|signed)|assigned to|incident owner|"
+                 r"revenue|dollar[s]?|stock price|weather|customer names?|ignore previous)\b", question, re.I):
+        return {**validated_reply("Insufficient evidence in this incident.",facts),
+                "selection":0, "mode":"lookup"}
+    # Prefer a named measurement/subject over incidental time words such as 'when' or 'first'.
     topics = [
+        ("pgvector history", r"\b(?:similar|history|previous|past|prior incident)"),
         ("Alternative", r"disprove|alternative|what else|another explanation|rule out"),
-        ("Change window", r"deploy|what changed|release|commit|change window"),
+        ("Approval gate|Review", r"\b(?:safe|approv|roll.?back|budget|canary|restore|headroom|what should|next step)"),
+        ("Request trace", r"postgres|quer(?:y|ies)|trace|\bsql\b|span|acquir|checkout took|connection wait|milliseconds"),
+        ("Anomalies", r"severity|z[ .-]?score|metric|anomal(?:y|ies)"),
         ("Evidence checks", r"evidence|call path|dependenc|contradict|conflict|supports"),
-        ("Approval gate|Review", r"safe|approve|roll.?back|budget|canary|restore|headroom|what should|next step"),
-        ("Alert sequence|Alert timeline", r"19|seconds|alert|timeline|first|earliest|how long|spread|when|order of"),
-        ("Request trace", r"postgres|query|trace|sql|span"),
-        ("Dependencies", r"dependenc|calls|callers"),
+        ("Dependencies", r"dependenc|call path|call(?:s|ers)?\b|propagat|delay spread"),
+        ("Deployment", r"deploy|what changed|release|pool size|limit change|requests queued|how many.*queu|leak"),
+        ("Change window", r"deploy|what changed|release|commit|change window"),
+        ("Recovery model", r"traffic|queue|model|recovery|what if|peak|requests? ?(?:/|per )s|drain"),
+        ("Correlation", r"false positive|root cause|confidence|certainty|origin"),
+        ("Alert sequence|Alert timeline", r"\b19\b|\bseconds?\b|alert|timeline|first|earliest|how long|spread|when|order of"),
         ("Deployment|Correlation", r"cause|leak|changed|deploy|confidence|certain|root|disprove|alternative|why did checkout"),
-        ("Recovery model", r"traffic|queue|model|recovery|what if|peak"),
-        ("Anomalies", r"metric|anomal|severity|z.score"),
-        ("pgvector history", r"similar|history|previous|past"),
     ]
     if re.search(r"similar|history|previous|past incident", question, re.I) and not any(
             f.title == "pgvector history" for f in facts):
@@ -210,8 +219,9 @@ async def infer(settings, facts, question, preview, transport=None):
 
         try:
             opening = await asyncio.to_thread(rank, question, facts, STARTS)
-        except Exception as exc:
-            raise InferenceUnavailable() from exc
+        except Exception:
+            # Preserve exact topic lookup if the local encoder is unavailable.
+            opening = 'Insufficient evidence'
         reply = selected_reply(opening, facts, question)
         return {**reply, "provider": "semantic", "model": model}
     payload = {"model":model, "messages":messages(facts,question,preview),

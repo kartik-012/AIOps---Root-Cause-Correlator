@@ -1,4 +1,4 @@
-import { SessionBoundary } from './components/Accounts'
+import { SessionBoundary, useMember } from './components/Accounts'
 import { StrictMode, lazy, Suspense, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { MotionConfig, useReducedMotion } from 'framer-motion'
@@ -14,6 +14,7 @@ const Mobile = lazy(() =>
   })),
 )
 function Workspace() {
+  const recovery = useMember()?.recovery
   const [route, setRoute] = useState(location.hash)
   const systemMotion = useReducedMotion()
   const [choice, toggle] = useState(null)
@@ -26,10 +27,10 @@ function Workspace() {
     window.addEventListener('hashchange', change)
     return () => window.removeEventListener('hashchange', change)
   }, [])
-  if (new URLSearchParams(location.search).get('mode') === 'mobile-admin')
+  if (!recovery && new URLSearchParams(location.search).get('mode') === 'mobile-admin')
     return <Mobile />
   const section = route.split('/')[0]
-  const Page = section === '#console' ? App : section === '#investigate' ? Room : Preview
+  const Page = recovery ? Room : section === '#console' ? App : section === '#investigate' ? Room : Preview
   return (
     <MotionConfig reducedMotion={still ? 'always' : 'never'}>
       <Page still={still} toggle={toggle} />

@@ -38,6 +38,7 @@ def metadata(client, settings):
         if (
             url.scheme != "https"
             or not url.hostname
+            or (settings.HARDEN_LOGIN or settings.RECOVERY_ONLY) and url.netloc != urlsplit(issuer).netloc
             or url.username is not None
             or url.fragment
             or url.query
@@ -211,14 +212,15 @@ def callback(request: Request, db: DBSession):
         db.execute(
             text(
                 """SELECT username,role,totp_secret IS NOT NULL AS mfa FROM workspace_identities
-        JOIN workspace_users USING(username) WHERE issuer=:i AND subject=:s AND active AND local_until IS NULL FOR SHARE OF workspace_users"""
+        JOIN workspace_users USING(username) WHERE issuer=:i AND subject=:s AND active AND local_until IS NULL"""
+                + ("" if settings.RECOVERY_ONLY else " FOR SHARE OF workspace_users")
             ),
             dict(i=settings.OIDC_ISSUER, s=sub),
         )
         .mappings()
         .first()
     )
-    if not user:
+    if not user or (settings.RECOVERY_ONLY and user["role"] != "viewer"):
         logging.getLogger(__name__).warning("No active workspace identity for SSO")
         return reject()
     response = redirect("/demo#investigate")

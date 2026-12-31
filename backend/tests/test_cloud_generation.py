@@ -20,7 +20,9 @@ def test_reject_misleading_replay_draft(bad):
 
 
 @pytest.mark.asyncio
-async def test_generation_and_closed_fallback():
+async def test_generation_and_closed_fallback(monkeypatch):
+    from app.services import generation
+    monkeypatch.setattr(generation, "retry_after", 0.0)
     facts = [Fact("Correlation","Suspected origin: payment-service. Cause: db connection exhaustion. Confidence: 93%."),
              Fact("Review","secret unrelated source")]
     settings = SimpleNamespace(GENERATION_URL="https://model.example.org",GENERATION_KEY="test-token")
@@ -36,4 +38,32 @@ async def test_generation_and_closed_fallback():
     assert good["mode"] == "generative" and good["citations"] == [1]
     assert good["evidence"] == facts[0].text
     bad = await generate(settings, facts, evidence, httpx.MockTransport(lambda req: httpx.Response(503)))
-    assert bad["mode"] == "extractive" and bad["fallback"] == "no_verified_draft"
+    assert bad["mode"] == "extractive" and bad["fallback"] == "generator_unavailable"
+    cooled = await generate(settings, facts, evidence, httpx.MockTransport(success))
+    assert cooled["fallback"] == "generator_cooling"
+
+
+@pytest.mark.parametrize("draft", [
+    "Payment-service db connection exhaustion is the suspected cause with 39% confidence.",
+    "Payment-service load is the suspected cause with 93% confidence.",
+    "Payment-service db connection exhaustion is not the likely cause with 93% confidence.",
+])
+def test_wrong_origin_claims(draft):
+    source = Fact("Correlation","Suspected origin: payment-service. Cause: db connection exhaustion. Confidence: 93%.")
+    with pytest.raises(InferenceUnavailable):
+        check_draft(draft,[source],1)
+
+
+def test_swapped_timings_rejected():
+    with pytest.raises(InferenceUnavailable):
+        check_draft("Checkout took 1900 ms, 12 ms acquiring a connection and 1320 ms on the Postgres query.",REPLAY,3)
+
+
+def test_recovery_route_allowlist():
+    from app.access import recovery_allowed
+    assert recovery_allowed("/api/v1/incidents","GET")
+    assert recovery_allowed("/api/v1/copilot/ask","POST")
+    for path,method in [("/api/v1/auth/login","POST"),("/api/v1/auth/users","GET"),
+                        ("/api/v1/kafka/publish-telemetry","POST"),("/graphql","POST"),
+                        ("/api/v1/investigations/abc/activity","POST"),("/api/v1/ws/incidents","WS")]:
+        assert not recovery_allowed(path,method)

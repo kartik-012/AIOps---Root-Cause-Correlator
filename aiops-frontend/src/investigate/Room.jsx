@@ -483,9 +483,9 @@ function Investigation({ id, select, still, member }) {
             ? 'Training data'
             : 'Source · stored incident and current service graph'}
         </span>
-        <a href={d.simulated ? '#console' : '#console/' + d.id}>
+        {!member?.recovery && <a href={d.simulated ? '#console' : '#console/' + d.id}>
           Open full console <ArrowRight />
-        </a>
+        </a>}
       </footer>
     </>
   )
@@ -529,7 +529,7 @@ export default function Room({ still, toggle }) {
   return (
     <div className={'im-room' + (still ? ' im-still' : '')}>
       <header>
-        <a href="#preview">
+        <a href={member?.recovery ? "#investigate" : "#preview"}>
           <Orbit /> AIOps
         </a>
         <span>/</span>
@@ -550,15 +550,15 @@ export default function Room({ still, toggle }) {
       </header>
       <div className="im-frame">
         <div className="im-between im-nav">
-          <a href="#preview">
+          {member?.recovery ? <span>Investigation archive</span> : <a href="#preview">
             <ArrowLeft /> AI preview
-          </a>
+          </a>}
           <button onClick={() => dialog.current.showModal()}>
             {records.length} recent · switch incident <ChevronDown />
           </button>
-          <a href="#console">
+          {!member?.recovery && <a href="#console">
             <PanelRight /> Console
-          </a>
+          </a>}
         </div>
         {problem && (
           <p>

@@ -19,6 +19,9 @@ with TestClient(app,base_url=origin,headers={"Origin":origin}) as c:
     assert c.get("/api/v1/incidents").status_code==401
     assert c.post("/api/v1/auth/login",json={"username":"admin","password":os.environ["TEST_PASSWORD"]}).status_code==200
     assert c.get("/api/v1/auth/session").json()["authenticator"]
+    assert c.get("/api/v1/incidents").headers["cross-origin-resource-policy"]=="same-origin"
+    assert c.post("/api/v1/copilot/ask",content=b"x"*8193).status_code==413
+    assert c.post("/api/v1/copilot/ask",json={"incident":"INC-4821","question":"Who owns this incident?"}).json()["citations"]==[]
     assert c.get("/api/v1/operations/database").json()["writable"]
     import time
     for question, title in [("Which deployment caused this?", "Deployment"), ("Why 19 seconds?", "Alert sequence"),
@@ -49,6 +52,17 @@ with TestClient(app,base_url=origin,headers={"Origin":origin}) as c:
         # Simulate losing the process after committing an event but before Kafka accepted it.
         from app.kafka.journal import append
         append("service.telemetry",dict(service_id="payment-service",metric_type="latency",value=18))
+    if os.environ["RECOVERY"]=="0":
+        from app.dependencies import get_session_factory
+        from app.identity import audit
+        with get_session_factory()() as db:
+            for _ in range(8):
+                audit(db, "deniedfixture", "login", outcome="denied")
+            db.commit()
+    else:
+        limited=c.post("/api/v1/auth/login",json={"username":"deniedfixture","password":"fixture"})
+        assert limited.status_code==429 and limited.headers["retry-after"]=="300"
+        print("Per-account throttle persisted across restart")
     print("Peak memory (bytes)",open("/sys/fs/cgroup/memory.peak").read())
     assert c.post("/api/v1/auth/logout").status_code==200
     assert c.get("/api/v1/incidents").status_code==401

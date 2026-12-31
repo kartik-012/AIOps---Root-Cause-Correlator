@@ -81,7 +81,7 @@ function Constellation() {
   )
 }
 
-function Login({ done, mode = 'password' }) {
+function Login({ done, mode = 'password', recovery }) {
   const [challenge, ask] = useState(false)
   async function organization() {
     wait(true)
@@ -138,7 +138,7 @@ function Login({ done, mode = 'password' }) {
         <form className="account-form" onSubmit={signIn}>
           <ShieldCheck size={30} color="#c2ef95" />
           <h1>Sign in</h1>
-          <p>Use your workspace account to investigate incidents.</p>
+          <p>{recovery ? 'Read-only recovery workspace · Sign in with your viewer identity.' : 'Use your workspace account to investigate incidents.'}</p>
           {mode !== 'password' && (
             <button
               type="button"
@@ -225,7 +225,10 @@ export function SessionBoundary({ children }) {
   const [state, set] = useState(null)
   useEffect(() => {
     let active = true
+    let checking = false
     async function check() {
+      if (checking) return
+      checking = true
       try {
         const next = await auth('session')
         if (active) set(next)
@@ -233,11 +236,13 @@ export function SessionBoundary({ children }) {
         if (active)
           set((prev) =>
             prev?.enabled
-              ? { ...prev, user: null }
+              ? { ...prev, user: null, error: true }
               : location.pathname.startsWith('/demo')
                 ? { error: true }
                 : { enabled: false },
           )
+      } finally {
+        checking = false
       }
     }
     check()
@@ -261,6 +266,11 @@ export function SessionBoundary({ children }) {
         <button onClick={() => location.reload()}>
           Workspace unavailable · Retry
         </button>
+        {state.recovery_origin && (
+          <a style={{color:'#a4f4db'}} href={state.recovery_origin + '/demo#investigate'}>
+            Open the read-only recovery workspace
+          </a>
+        )}
       </div>
     )
   if (!state.enabled) return children
@@ -269,17 +279,18 @@ export function SessionBoundary({ children }) {
     if (!user && location.search.includes('mode=mobile-admin'))
       history.replaceState({}, '', location.pathname)
   }
-  if (!state.user) return <Login done={done} mode={state.mode} />
+  if (!state.user) return <Login done={done} mode={state.mode} recovery={state.recovery} />
   return (
     <Identity.Provider
       key={state.user.username + state.user.role}
       value={{
-        user: state.user,
+        user: { ...state.user, recovery: !!state.recovery },
         done,
         mode: state.mode,
         authenticator: state.authenticator,
       }}
     >
+      {state.recovery && <div role="status" style={{padding:'10px',background:'#104341',color:'#d1fff5',textAlign:'center'}}>Recovery workspace · Read-only access · Viewer SSO</div>}
       {children}
     </Identity.Provider>
   )

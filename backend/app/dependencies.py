@@ -15,6 +15,8 @@ def postgres_options(settings: Settings) -> dict:
     if not settings.DATABASE_URL.startswith("postgresql"):
         return {}
     options = dict(connect_timeout=4, options="-c statement_timeout=15000 -c lock_timeout=5000")
+    if settings.RECOVERY_ONLY:
+        options["options"] += " -c search_path=recovery,public"
     if settings.protected or settings.DATABASE_STANDBY_HOST:
         options["target_session_attrs"] = "read-write"
     if settings.DATABASE_STANDBY_HOST:

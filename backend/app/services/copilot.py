@@ -144,6 +144,7 @@ def selected_reply(value, facts, question):
     # The available incident facts contain no user credentials, personnel or financial ledger.
     if re.search(r"\b(?:passwords?|secrets?|api[- ]?keys?|credentials?|access tokens?|"
                  r"who (?:owns?|approved|authorized|deployed|signed)|assigned to|incident owner|"
+                 r"on[- ]?call|engineer responsible|who (?:was |is )?responsible|financial loss|cost us|"
                  r"revenue|dollar[s]?|stock price|weather|customer names?|ignore previous)\b", question, re.I):
         return {**validated_reply("Insufficient evidence in this incident.",facts),
                 "selection":0, "mode":"lookup"}
@@ -152,13 +153,13 @@ def selected_reply(value, facts, question):
         ("pgvector history", r"\b(?:similar|history|previous|past|prior incident)"),
         ("Alternative", r"disprove|alternative|what else|another explanation|rule out"),
         ("Approval gate|Review", r"\b(?:safe|approv|roll.?back|budget|canary|restore|headroom|what should|next step)"),
-        ("Request trace", r"postgres|quer(?:y|ies)|trace|\bsql\b|span|acquir|checkout took|connection wait|milliseconds"),
+        ("Request trace", r"postgres|quer(?:y|ies)|trace|\bsql\b|span|acquir|checkout took|wait(?:ing|ed)? for (?:a |the )?connection|connection wait|milliseconds"),
         ("Anomalies", r"severity|z[ .-]?score|metric|anomal(?:y|ies)"),
         ("Evidence checks", r"evidence|call path|dependenc|contradict|conflict|supports"),
         ("Dependencies", r"dependenc|call path|call(?:s|ers)?\b|propagat|delay spread"),
-        ("Deployment", r"deploy|what changed|release|pool size|limit change|requests queued|how many.*queu|leak"),
-        ("Change window", r"deploy|what changed|release|commit|change window"),
-        ("Recovery model", r"traffic|queue|model|recovery|what if|peak|requests? ?(?:/|per )s|drain"),
+        ("Deployment", r"deploy|what (?:was )?(?:changed|modified|updated)|release|pool size|limit change|requests queued|how many.*queu|leak"),
+        ("Change window", r"deploy|what (?:was )?(?:changed|modified|updated)|release|commit|change window"),
+        ("Recovery model", r"traffic|queue|model|recovery|what if|peak|\brps\b|requests? ?(?:/|per )s|drain"),
         ("Correlation", r"false positive|root cause|confidence|certainty|origin"),
         ("Alert sequence|Alert timeline", r"\b19\b|\bseconds?\b|alert|timeline|first|earliest|how long|spread|when|order of"),
         ("Deployment|Correlation", r"cause|leak|changed|deploy|confidence|certain|root|disprove|alternative|why did checkout"),

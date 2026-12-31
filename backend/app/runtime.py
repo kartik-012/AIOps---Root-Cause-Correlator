@@ -21,7 +21,7 @@ HEAD = "cc712e0e621f"
 
 
 def validate_release(settings):
-    if settings.WRITER_URL or settings.MIRROR_URL:
+    if settings.WRITER_URL or settings.MIRROR_URL or settings.WITNESS_URL or settings.REJOIN_URL:
         from app.services.writer import validate
         validate(settings)
     if settings.ARCHIVE_URL:

@@ -35,14 +35,26 @@ def validate(settings):
             and not settings.DATABASE_STANDBY_HOST and not settings.SEED_TRAINING_DATA):
         raise ValueError("Writer handover requires a protected primary")
     urls = [make_url(x) for x in (settings.DATABASE_URL, settings.WRITER_URL, settings.MIRROR_URL)]
-    for url, role in zip(urls, ("aiops_routed", "aiops_app", "aiops_mirror")):
+    roles = ["aiops_routed", "aiops_app", "aiops_mirror"]
+    if settings.REJOIN_URL and settings.WITNESS_URL:
+        urls.extend([make_url(settings.REJOIN_URL), make_url(settings.WITNESS_URL)])
+        roles.extend(["aiops_rejoin","aiops_witness"])
+    for url, role in zip(urls, roles):
         if (url.drivername != "postgresql" or url.username != role or not url.password
                 or not re.fullmatch("[a-zA-Z0-9.-]+", url.host or "")
                 or url.query.get("sslmode") != "verify-full"
                 or url.query.get("channel_binding") != "require"
                 or set(url.query) - {"sslmode", "channel_binding", "sslrootcert"}):
             raise ValueError("Verified direct PostgreSQL writer connections required")
-    a,b,c = urls
+    a,b,c = urls[:3]
+    if settings.REJOIN_URL or settings.WITNESS_URL:
+        if not (settings.REJOIN_URL and settings.WITNESS_URL):
+            raise ValueError("Both repair and witness connections are required")
+        restore, witness = map(make_url, (settings.REJOIN_URL, settings.WITNESS_URL))
+        hosts = {u.host.lower().rstrip(".") for u in (a,b,witness) if u.host}
+        if (len(hosts) != 3 or (restore.host,restore.port,restore.database) != (a.host,a.port,a.database)
+                or len({u.password for u in [*urls,restore,witness]}) != 5):
+            raise ValueError("Use independent witness and recovery logins")
     if (a.host.lower().rstrip(".") == b.host.lower().rstrip(".")
             or (b.host,b.port,b.database) != (c.host,c.port,c.database)
             or len({a.password,b.password,c.password}) != 3):
@@ -64,7 +76,12 @@ def capture(conn):
 
 
 def install(conn, rows, generation):
-    # This role can update only the unpromoted standby. All replacements roll back together.
+    replace_rows(conn, rows, generation, "UPDATE writer_guard.authority SET generation=%(generation)s,"
+                 "updated_at=now() WHERE singleton AND NOT promoted RETURNING generation")
+
+
+def replace_rows(conn, rows, generation, decision, **values):
+    # Each replacement and its version are committed together.
     statements = [f"DELETE FROM public.{name}" for name in reversed(TABLES)]
     params = {}
     for name, data in zip(TABLES, rows, strict=True):
@@ -75,8 +92,8 @@ def install(conn, rows, generation):
         statements.append(f"SELECT setval('public.{name}_id_seq',greatest(1,"
                           f"(SELECT last_value FROM public.{name}_id_seq),"
                           f"(SELECT max(id) FROM public.{name})),true)")
-    statements.append("UPDATE writer_guard.authority SET generation=%(generation)s,updated_at=now() "
-                      "WHERE singleton AND NOT promoted RETURNING generation")
+    statements.append(decision)
+    params.update(values)
     params["generation"] = generation
     conn.exec_driver_sql(";".join(statements), params).one()
 

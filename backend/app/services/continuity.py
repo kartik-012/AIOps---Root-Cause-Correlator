@@ -26,12 +26,18 @@ def validate_target(source, target):
         raise ValueError("Archive requires a distinct verified PostgreSQL sync login")
 
 
-def publish(source, target):
+def publish(source, target, expected=None):
     validate_target(source, target)
     opts = dict(connect_timeout=8, options="-c statement_timeout=12000 -c lock_timeout=3000")
     # Use one consistent MVCC snapshot. No sessions, tokens, passwords or MFA data.
     with closing(psycopg2.connect(source, **opts)) as src, src, src.cursor() as read:
         src.set_session(isolation_level="REPEATABLE READ", readonly=True)
+        if expected is not None:
+            from app.services.failback import READ
+            site, stamp = expected
+            read.execute(READ[site])
+            if read.fetchone()[:2] != stamp:
+                raise ValueError("Archive source changed")
         read.execute("SELECT transaction_timestamp(), version_num FROM public.alembic_version")
         captured, revision = read.fetchone()
         data = {}
@@ -93,7 +99,14 @@ class Publisher:
                 if getattr(self.settings, "WRITER_URL", None) and isinstance(self.settings.WRITER_URL, str):
                     # The committed standby image is authoritative before and after promotion.
                     source = self.settings.WRITER_URL
-                await asyncio.to_thread(publish, source, self.settings.ARCHIVE_URL)
+                if isinstance(getattr(self.settings, "WITNESS_URL", None), str) and self.settings.WITNESS_URL:
+                    from app.dependencies import get_session_factory
+                    decision = await asyncio.to_thread(get_session_factory().writer.select)
+                    if decision[0] == "primary":
+                        source = self.settings.DATABASE_URL
+                    await asyncio.to_thread(publish, source, self.settings.ARCHIVE_URL, decision)
+                else:
+                    await asyncio.to_thread(publish, source, self.settings.ARCHIVE_URL)
                 self.next_check = time.monotonic() + 300
             except Exception:
                 log.warning("Archive refresh failed. Retaining last committed snapshot.")

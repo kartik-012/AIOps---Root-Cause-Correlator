@@ -13,6 +13,7 @@ from sqlalchemy.exc import SQLAlchemyError
 
 root=Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(root / "backend"))
+from app.services.failback import Failback
 from app.services.writer import Writer, bootstrap
 
 
@@ -25,7 +26,7 @@ def drill(url, outage=False):
         return (root/"deploy"/name).read_text()
     with psycopg2.connect(url) as db:
         with db.cursor() as c:
-            for user in ["aiops_app","aiops_mirror","aiops_routed"]:
+            for user in ["aiops_app","aiops_mirror","aiops_routed","aiops_rejoin","aiops_witness"]:
                 c.execute("CREATE ROLE "+user+" LOGIN PASSWORD %s",(pw,))
             c.execute("GRANT aiops_app TO aiops_routed")
     for name in ["preferred","reserve"]:
@@ -43,7 +44,7 @@ def drill(url, outage=False):
                 c.execute("UPDATE writer_guard.position SET enabled=true")
             db.commit()
     def engine(name, user="aiops_app"):
-        return create_engine(connection(name,user),hide_parameters=True,pool_pre_ping=True)
+        return create_engine(connection(name,user),hide_parameters=True,pool_pre_ping=True,connect_args={"options":"-c lock_timeout=4000"})
     first,second,mirror=engine("preferred","aiops_routed"),engine("reserve"),engine("reserve","aiops_mirror")
     bootstrap(first,mirror)
     insert=text("INSERT INTO workspace_audit(actor,action,outcome) VALUES('demo',:label,'ok')")
@@ -67,6 +68,9 @@ def drill(url, outage=False):
         add(db,'aborted')
         db.rollback()
     assert audit(first)==audit(second)==['before']
+    if not outage:
+        if "--failback" in sys.argv:
+            return failback_drill(url, engine, audit, add)
     if outage:
         # Keep an existing connection open while denying new primary connections.
         with factory() as stale:
@@ -117,6 +121,75 @@ def drill(url, outage=False):
     print("Durable promotion survived application restart")
 
 
+def failback_drill(url,engine,audit,add):
+    with psycopg2.connect(url) as db:
+        db.cursor().execute((root/'deploy/writer-witness.sql').read_text())
+    for dbname,site in [('preferred','primary'),('reserve','secondary')]:
+        with psycopg2.connect(make_url(url).set(database=dbname).render_as_string(hide_password=False)) as db:
+            db.cursor().execute((root/f'deploy/writer-upgrade-{site}.sql').read_text())
+    p,s,m,r,w=(engine(*a) for a in [('preferred','aiops_routed'),('reserve','aiops_app'),
+        ('reserve','aiops_mirror'),('preferred','aiops_rejoin'),('postgres','aiops_witness')])
+    router=Failback(p,s,m,r,w)
+    factory=router.factory()
+    control=make_url(url).set(database='template1').render_as_string(hide_password=False)
+    def online(name,enabled):
+        with psycopg2.connect(control) as db:
+            db.cursor().execute(f"ALTER DATABASE {name} ALLOW_CONNECTIONS {enabled}")
+        for bind in (p,s,m,r,w):
+            if bind.url.database==name: bind.dispose()
+    expected=['before']
+    def write(label,site):
+        with factory() as db,db.begin():
+            add(db,label)
+        assert router.active==site
+        expected.append(label)
+        assert audit(router.engines[site])==expected
+    write('synchronized','primary')
+    with factory() as stale:
+        add(stale,'stale')
+        online('preferred',False)
+        write('promoted','secondary')
+        try: stale.commit()
+        except SQLAlchemyError: pass
+        else: raise AssertionError('unfenced primary')
+    online('preferred',True)
+    write('returned','primary')
+    assert audit(p)==audit(s)==expected
+    print('Primary outage, secondary write, stale writer rejection and automatic failback passed')
+    online('reserve',False)
+    write('without-sydney','primary')
+    online('postgres',False)
+    try: router.select()
+    except SQLAlchemyError: pass
+    else: raise AssertionError('one voter served traffic')
+    online('postgres',True)
+    online('preferred',False)
+    online('reserve',True)
+    try: router.select()
+    except SQLAlchemyError: pass
+    else: raise AssertionError('stale copy promoted')
+    online('preferred',True)
+    write('repaired','primary')
+    online('postgres',False)
+    write('without-witness','primary')
+    online('postgres',True)
+    assert audit(p)==audit(s)==expected
+    print('Reserve and witness isolation, quorum loss and stale-only refusal passed')
+    def fault(conn):
+        raise SQLAlchemyError('Simulated loss')
+    event.listen(p,'commit',fault)
+    try:
+        with factory() as db,db.begin(): add(db,'interrupted')
+    except SQLAlchemyError as e: assert 'Simulated loss' in str(e)
+    else: raise AssertionError('missing commit fault')
+    finally: event.remove(p,'commit',fault)
+    p.dispose()
+    expected.append('interrupted')
+    write('recovered','primary')
+    assert audit(p)==audit(s)==expected
+    print('Interrupted final commit restored from newer peer without replay')
+
+
 def main(outage=False):
     pw=secrets.token_hex(32)
     instance=subprocess.check_output(["docker","run","--rm","-d","-p","127.0.0.1::5432",
@@ -136,4 +209,5 @@ def main(outage=False):
 
 if __name__=="__main__":
     main()
-    main(True)
+    if "--failback" not in sys.argv:
+        main(True)

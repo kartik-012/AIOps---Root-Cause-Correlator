@@ -48,3 +48,29 @@ def test_no_uncoordinated_fallback():
         router.route()
     router.primary.connect.assert_not_called()
     router.backup.connect.assert_not_called()
+
+
+def test_witness_requires_independent_verified_hosts():
+    settings=configuration()
+    settings.REJOIN_URL=settings.DATABASE_URL.replace('routed:first','rejoin:fourth')
+    with pytest.raises(ValueError):
+        validate(settings)
+    settings.WITNESS_URL=settings.WRITER_URL.replace('app:second','witness:fifth')
+    with pytest.raises(ValueError):
+        validate(settings)
+    settings.WITNESS_URL=settings.WITNESS_URL.replace('reserve.invalid','third.invalid')
+    validate(settings)
+    for before,after in [('fifth','fourth'),('verify-full','require'),('aiops_witness','owner')]:
+        with pytest.raises(ValueError):
+            validate(settings.model_copy(update={'WITNESS_URL':settings.WITNESS_URL.replace(before,after)}))
+
+
+def test_version_agreement():
+    from app.services.failback import P,S,W,Version,latest
+    a,b=Version(1,'a',True),Version(2,'b',True)
+    assert latest({P:a,S:b,W:b})==S
+    assert latest({P:b,W:b})==P
+    assert latest({P:a,S:b})==S
+    for group in ({S:a,W:b},{P:a},{P:b,S:Version(2,'conflict',True)},{W:b}):
+        with pytest.raises(SQLAlchemyError):
+            latest(group)

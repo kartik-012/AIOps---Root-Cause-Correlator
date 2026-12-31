@@ -42,11 +42,16 @@ def _build_engine(settings: Settings):
 def _build_session_factory(settings: Settings) -> sessionmaker[Session]:
     """Create session factory bound to the engine."""
     engine = _build_engine(settings)
-    if settings.WRITER_URL or settings.MIRROR_URL:
+    if settings.WRITER_URL or settings.MIRROR_URL or settings.WITNESS_URL or settings.REJOIN_URL:
         from app.services.writer import Writer, validate
         validate(settings)
         backup = _build_engine(settings.model_copy(update={"DATABASE_URL":settings.WRITER_URL}))
         mirror = _build_engine(settings.model_copy(update={"DATABASE_URL":settings.MIRROR_URL}))
+        if settings.WITNESS_URL:
+            from app.services.failback import Failback
+            rejoin = _build_engine(settings.model_copy(update={"DATABASE_URL": settings.REJOIN_URL}))
+            witness = _build_engine(settings.model_copy(update={"DATABASE_URL": settings.WITNESS_URL}))
+            return Failback(engine, backup, mirror, rejoin, witness).factory()
         return Writer(engine, backup, mirror).factory()
     return sessionmaker(bind=engine, autocommit=False, autoflush=False)
 

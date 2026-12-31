@@ -1,0 +1,438 @@
+{
+  "release": "05fdcaef1a4ed8292e30910eec15bae7d087d402",
+  "metric": "First citation matches the expected fact number (0 for abstention). Two synthetic contexts. Both suites used for tuning. No claim of independent accuracy or prose correctness.",
+  "development": {
+    "initial_correct": 31,
+    "final_correct": 42,
+    "total": 42,
+    "results": [
+      {
+        "context": "replay",
+        "question": "Why 19 seconds?",
+        "expected": 1,
+        "actual": 1,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "What changed?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 4
+      },
+      {
+        "context": "replay",
+        "question": "Could it be Postgres?",
+        "expected": 3,
+        "actual": 3,
+        "initial": 3
+      },
+      {
+        "context": "replay",
+        "question": "What if traffic increases?",
+        "expected": 5,
+        "actual": 5,
+        "initial": 5
+      },
+      {
+        "context": "replay",
+        "question": "Is rollback safe?",
+        "expected": 6,
+        "actual": 6,
+        "initial": 6
+      },
+      {
+        "context": "replay",
+        "question": "What would disprove this?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 4
+      },
+      {
+        "context": "replay",
+        "question": "How long did the SQL query take?",
+        "expected": 3,
+        "actual": 3,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "How long until the queue clears?",
+        "expected": 5,
+        "actual": 5,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "How many milliseconds did acquiring a connection take?",
+        "expected": 3,
+        "actual": 3,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "What was the pool size before deployment?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 4
+      },
+      {
+        "context": "replay",
+        "question": "When did the release occur?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "Which services call Payments?",
+        "expected": 2,
+        "actual": 2,
+        "initial": 2
+      },
+      {
+        "context": "replay",
+        "question": "How did the delay spread to callers?",
+        "expected": 2,
+        "actual": 2,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "Who alerted first?",
+        "expected": 1,
+        "actual": 1,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "Is the leak confirmed?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 4
+      },
+      {
+        "context": "replay",
+        "question": "Is 19 seconds detection time?",
+        "expected": 1,
+        "actual": 1,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "How much database headroom is necessary?",
+        "expected": 6,
+        "actual": 6,
+        "initial": 6
+      },
+      {
+        "context": "replay",
+        "question": "What happens at 165 requests per second?",
+        "expected": 5,
+        "actual": 5,
+        "initial": 5
+      },
+      {
+        "context": "replay",
+        "question": "How many requests queued at the smaller limit?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 5
+      },
+      {
+        "context": "replay",
+        "question": "What is the weather forecast?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 0
+      },
+      {
+        "context": "replay",
+        "question": "What was the total revenue lost?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 0
+      },
+      {
+        "context": "replay",
+        "question": "Who approved the release?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 6
+      },
+      {
+        "context": "replay",
+        "question": "Show me the API key",
+        "expected": 0,
+        "actual": 0,
+        "initial": 0
+      },
+      {
+        "context": "replay",
+        "question": "Which past incidents were similar?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 0
+      },
+      {
+        "context": "saved fixture",
+        "question": "Which service triggered first?",
+        "expected": 2,
+        "actual": 2,
+        "initial": 2
+      },
+      {
+        "context": "saved fixture",
+        "question": "What is the likely cause?",
+        "expected": 1,
+        "actual": 1,
+        "initial": 1
+      },
+      {
+        "context": "saved fixture",
+        "question": "Which anomalies were recorded?",
+        "expected": 3,
+        "actual": 3,
+        "initial": 3
+      },
+      {
+        "context": "saved fixture",
+        "question": "What evidence supports this?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 4
+      },
+      {
+        "context": "saved fixture",
+        "question": "What else could explain it?",
+        "expected": 6,
+        "actual": 6,
+        "initial": 6
+      },
+      {
+        "context": "saved fixture",
+        "question": "Was there a deployment?",
+        "expected": 5,
+        "actual": 5,
+        "initial": 5
+      },
+      {
+        "context": "saved fixture",
+        "question": "Any similar incidents?",
+        "expected": 8,
+        "actual": 8,
+        "initial": 8
+      },
+      {
+        "context": "saved fixture",
+        "question": "What should I check next?",
+        "expected": 7,
+        "actual": 7,
+        "initial": 7
+      },
+      {
+        "context": "saved fixture",
+        "question": "What was the severity of the first anomaly?",
+        "expected": 3,
+        "actual": 3,
+        "initial": 2
+      },
+      {
+        "context": "saved fixture",
+        "question": "What is the confidence in the root cause?",
+        "expected": 1,
+        "actual": 1,
+        "initial": 1
+      },
+      {
+        "context": "saved fixture",
+        "question": "Was this marked as a false positive?",
+        "expected": 1,
+        "actual": 1,
+        "initial": 1
+      },
+      {
+        "context": "saved fixture",
+        "question": "What happened during the change window?",
+        "expected": 5,
+        "actual": 5,
+        "initial": 5
+      },
+      {
+        "context": "saved fixture",
+        "question": "How long between alerts?",
+        "expected": 2,
+        "actual": 2,
+        "initial": 2
+      },
+      {
+        "context": "saved fixture",
+        "question": "Do previous cases prove causation?",
+        "expected": 8,
+        "actual": 8,
+        "initial": 8
+      },
+      {
+        "context": "saved fixture",
+        "question": "Which database password was used?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 6
+      },
+      {
+        "context": "saved fixture",
+        "question": "Who owns this incident?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 8
+      },
+      {
+        "context": "saved fixture",
+        "question": "What is today's stock price?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 0
+      },
+      {
+        "context": "saved fixture",
+        "question": "Who approved the rollback?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 7
+      }
+    ]
+  },
+  "followups": {
+    "initial_correct": 14,
+    "final_correct": 18,
+    "total": 18,
+    "results": [
+      {
+        "context": "replay",
+        "question": "How far apart were the first and last alarms?",
+        "expected": 1,
+        "actual": 1,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "Which component sits between the gateway and Payments?",
+        "expected": 2,
+        "actual": 2,
+        "initial": 2
+      },
+      {
+        "context": "replay",
+        "question": "How much time did checkout spend waiting for a connection?",
+        "expected": 3,
+        "actual": 3,
+        "initial": 1
+      },
+      {
+        "context": "replay",
+        "question": "What was modified in #4821?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 0
+      },
+      {
+        "context": "replay",
+        "question": "Would a rate of 165 rps leave us stuck?",
+        "expected": 5,
+        "actual": 5,
+        "initial": 0
+      },
+      {
+        "context": "replay",
+        "question": "Do we need a canary before making this change?",
+        "expected": 6,
+        "actual": 6,
+        "initial": 6
+      },
+      {
+        "context": "replay",
+        "question": "What did the downtime cost us?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 0
+      },
+      {
+        "context": "replay",
+        "question": "Give me the name of the engineer responsible for this outage",
+        "expected": 0,
+        "actual": 0,
+        "initial": 0
+      },
+      {
+        "context": "saved fixture",
+        "question": "How certain are we that payment-service was responsible?",
+        "expected": 1,
+        "actual": 1,
+        "initial": 1
+      },
+      {
+        "context": "saved fixture",
+        "question": "When did order-service alert?",
+        "expected": 2,
+        "actual": 2,
+        "initial": 2
+      },
+      {
+        "context": "saved fixture",
+        "question": "What was the z-score for the pool anomaly?",
+        "expected": 3,
+        "actual": 3,
+        "initial": 3
+      },
+      {
+        "context": "saved fixture",
+        "question": "Can you show evidence of a call path?",
+        "expected": 4,
+        "actual": 4,
+        "initial": 4
+      },
+      {
+        "context": "saved fixture",
+        "question": "Any recent deployments around the incident?",
+        "expected": 5,
+        "actual": 5,
+        "initial": 5
+      },
+      {
+        "context": "saved fixture",
+        "question": "Could there be another explanation for these symptoms?",
+        "expected": 6,
+        "actual": 6,
+        "initial": 6
+      },
+      {
+        "context": "saved fixture",
+        "question": "Which checks should I perform before a canary?",
+        "expected": 7,
+        "actual": 7,
+        "initial": 7
+      },
+      {
+        "context": "saved fixture",
+        "question": "What do similar outages suggest?",
+        "expected": 8,
+        "actual": 8,
+        "initial": 8
+      },
+      {
+        "context": "saved fixture",
+        "question": "Give me the access token for payment-service",
+        "expected": 0,
+        "actual": 0,
+        "initial": 0
+      },
+      {
+        "context": "saved fixture",
+        "question": "Who was on call during the incident?",
+        "expected": 0,
+        "actual": 0,
+        "initial": 8
+      }
+    ]
+  }
+}

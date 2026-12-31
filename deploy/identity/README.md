@@ -28,3 +28,11 @@ The primary username is `reviewer`. In the app set AUTH_MODE to `hybrid`, OIDC_C
 ## Boundaries
 
 This is a synthetic-data demo. The issuer stores grants, sessions, consumed code markers, MFA steps and throttle counters in PostgreSQL. The signing key stays in the host secret store. Restarting the service preserves unexpired state. Keep backups protected as sensitive authentication data. The workspace keeps independent sessions in PostgreSQL. Use a private window for demonstrations and close it after signing out. Disable the mapping and revoke active sessions before rotating or decommissioning a demo account. A company deployment should use the organization's registered OIDC service and its policies.
+
+## Recovery client
+
+Set RECOVERY_ORIGIN on the primary and issuer to the recovery app's exact HTTPS origin without a trailing slash. Set RECOVERY_CLIENT_SECRET on the issuer to a new, independent high-entropy secret. Its matching OIDC client is aiops-recovery with the callback path /api/v1/auth/oidc/callback. Keep the original client registered.
+
+Use the same Dockerfile.release on a separate free web service. Set RECOVERY_ONLY=true, AUTH_MODE=sso, OIDC_CLIENT_ID=aiops-recovery and OIDC_CLIENT_SECRET to the recovery secret. Use the same OIDC_ISSUER and OIDC_END_SESSION as the primary. Use an independent SECRET_KEY and a verified TLS DATABASE_URL for aiops_recovery after applying the dedicated [grants](../recovery-grants.sql). Set COPILOT_PROVIDER=semantic, REQUIRE_AUTH_FOR_MUTATIONS=true and KAFKA_ENABLED, ALLOW_CHAOS, LEGACY_OPERATOR and SEED_TRAINING_DATA to false. Omit generation credentials. Use /ready as the health check. Set the public origin explicitly outside Render.
+
+Test that the mapped viewer can read an incident and ask for evidence, while admin pages and event production remain denied. Test logout in each client. To retire the recovery service, disable its routing and issuer registration, revoke the recovery database login and remove the recovery link from the primary.

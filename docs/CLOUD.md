@@ -1,12 +1,16 @@
 # Cloud deployment and recovery evidence
 
-[Open with automatic recovery](https://aiops-entry.onrender.com/) · [Open the investigation console](https://aiops-investigation.onrender.com/demo#investigate) · [Deployment commit](https://github.com/kartik-012/AIOps---Root-Cause-Correlator/commit/c45485599b0c845cd77179fdc626f4da20a55ac7)
+[Open with automatic recovery](https://aiops-entry.onrender.com/) · [Open the investigation console](https://aiops-investigation.onrender.com/demo#investigate) · [Deployment commit](https://github.com/kartik-012/AIOps---Root-Cause-Correlator/commit/24540dc65a3ea08351ce51dc82ed586798425b7e)
 
 ## Live configuration
 
 Render reported a live Free Docker web service on the dedicated branch `deploy/aiops-free`. Automatic deployment is off. The original service and main branch were left in place. The separate Neon Free project uses PostgreSQL 16 with pgvector and schema revision `cc712e0e621f`. The primary app, SSO server and primary database are in Singapore. Oregon has a separate Neon Free project for archive reads and identity storage. The training workspace has eight services, five synthetic incidents and 14 anomaly records generated from test fixtures. No local accounts or incident records were uploaded.
 
 Use the private viewer credentials for a demonstration. Keep admin access private, change the initial admin password in the profile and enroll an authenticator in Security. Store credentials in a password manager and remove the initial local copy after rotation. Password sign-in is active with optional MFA. The demo runs in hybrid mode. Choose **Sign in with your organization** and use the separate reviewer account with an authenticator. The workspace grants this identity viewer access only. The identity service runs on a second free Render instance. It persists sessions and replay protection in a restricted database schema. Signing out revokes the app session. Choose **End SSO session** to sign out of the issuer as well. The browser test confirmed a new login was required afterwards. A separate live issuer deployment preserved the MFA session when the user had signed out of the workspace alone.
+
+## Automatic writable database handover
+
+The Singapore application now uses a dedicated Sydney PostgreSQL database to mirror commits and make the writer decision. A confirmed primary connection failure can switch subsequent transactions to Sydney. The app needs Sydney to remain available even before promotion. See [the operator guide and test evidence](WRITER.md) for the limits, one-way promotion rules and interrupted-write handling.
 
 ## Automatic recovery
 
@@ -16,7 +20,7 @@ The Oregon app requires viewer SSO. Read the snapshot time before using the inci
 
 The primary publishes an atomic PostgreSQL snapshot on startup and after successful authenticated changes. Authenticated activity also requests a refresh when the previous refresh is over five minutes old. No idle timer keeps services awake. Background consumer changes are copied on a later refresh. The snapshot includes services, dependencies, incidents, activity, deployments, anomalies, affected services and eligible SSO viewer mappings. It excludes passwords, primary sessions, MFA material, Kafka journals and administrator privileges. Recovery logins also require a separately pre-enrolled mapping. Copies over 24 hours old fail closed. After a long idle period the primary must wake and refresh before recovery becomes available. Access revocation can lag, so revoke the mapping directly in Oregon for urgent cases.
 
-The archive is a read-only disaster recovery option. It is not a complete standby for promoting database writes. A verified writer lease, fencing and full state replication would be needed for automated cross-region write promotion. The SSO service still runs in Singapore and uses an isolated schema on the Oregon database. An outage of that database can prevent new SSO sign-ins in both apps. Password sign-in on the healthy primary remains independent. Free services share [Render's quotas](https://render.com/docs/free).
+Oregon remains a separate read-only archive. Sydney handles writable database recovery. The SSO service still runs in Singapore and uses an isolated schema on the Oregon database. An outage of that database can prevent new SSO sign-ins in both apps. Password sign-in on the healthy primary remains independent. Free services share [Render's quotas](https://render.com/docs/free).
 
 ### Deployment and checks
 
@@ -61,7 +65,7 @@ The deployment uses synthetic incidents. Fault injection stays off on the public
 - Both services selected the trace for the connection wait, the simulation for 165 requests per second and no source for the on-call identity. The primary returned Qwen drafts with citations for the replay timeline, the saved suspected cause and the checkout trace. These are functional smoke tests.
 - On redeploy Kafka restored two records, skipped two previously completed events and started with no pending events. A new synthetic latency event was published and handled. The database then held three handled events.
 - The latest restart restored three records and skipped all three completed records. The archive timestamp advanced from 04:22:00 to 04:27:40 UTC after authenticated traffic. A client restricted to the issuer and recovery host completed fresh MFA, five incident reads, detailed investigation, copilot checks and logout. The primary stayed available to other users.
-- In a separate local synchronous replication test on this release, the application returned to writable readiness 3.125 seconds after the disposable primary stopped and 1.141 seconds after promotion was requested, with zero app restarts. These times do not measure the live archive.
+- In an earlier separate local synchronous replication test, the application returned to writable readiness 3.125 seconds after the disposable primary stopped and 1.141 seconds after promotion was requested, with zero app restarts. These times do not measure the live archive.
 
 ## Database and access checks
 
@@ -80,15 +84,15 @@ For a self-managed pair set `DATABASE_STANDBY_HOST` to the second DNS hostname o
 
 ## Security review
 
-[Mozilla's hosted HTTP Observatory](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com) reported A+ with 12/12 checks on the entry page. The locally run Observatory CLI also checked the primary and archive /demo pages and the identity discovery URL. All four returned A+ after tightening framing and content policy headers. See [the results and scope](http-review.json). The checks cover HTTP configuration. No human assessor or penetration test was engaged.
+[Mozilla's hosted HTTP Observatory](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com) reported A+ with 12/12 checks on the entry page. The locally run Observatory CLI also checked the primary and archive /demo pages and the identity discovery URL. All four returned A+ after tightening framing and content policy headers. See [the results and scope](http-review.json). The checks cover HTTP configuration. No human assessor or penetration test was engaged. See [the security assessment brief](SECURITY-REVIEW.md) for scope and limitations.
 
 The primary uses `HARDEN_LOGIN=true`. Eight denied sign-in or MFA checks in the last five minutes pause password access for the account, including across restarts. Excessive attempts can temporarily lock out a legitimate user. Newly issued admin sessions last one hour and recovery sessions last 15 minutes. The hardened OIDC client requires issuer-hosted endpoints. The request body limit for sign-in and copilot requests is 8 KiB. The issuer uses separate confidential clients and exact callback origins.
 
-234 backend, 14 frontend and five routing tests passed. The release, Keycloak, role, migration, MFA and replica checks passed in isolation. Nine Kubernetes resources passed offline validation. The new free-profile check validated setup and authentication with a 512 MiB runtime memory limit. These are functional checks, separate from the earlier single-instance load report.
+247 backend, 14 frontend and five routing tests passed. The release, Keycloak, role, migration, MFA and replica checks passed in isolation. Nine Kubernetes resources passed offline validation. The new free-profile check validated setup and authentication with a 512 MiB runtime memory limit. These are functional checks, separate from the earlier single-instance load report.
 
 The previous Debian image had 53 high-severity package findings across 16 advisories. The new runtime copies application libraries into a digest-pinned Wolfi base with Python 3.12. The earlier OS packages stay outside the runtime. The final local scan and original advisory IDs are in [the comparison report](image-review.json). The scan covers recognized OS packages, Python dependencies and secrets. It does not attest the remote image, the embedded native binary, the model or the identity host. The issuer's npm audit returned zero known findings. Review dependencies again before using real data.
 
-The exercise in `scripts/verify_free.py` runs against disposable PostgreSQL with verified TLS. It exercised database preparation, login, three model questions, a Kafka round trip and logout under 512 MiB. The restart drill also simulated a crash after committing an event and before publishing it. The new broker received the pending event. One completed record was skipped. The two local runs peaked at 351,813,632 and 270,950,400 bytes. This is a functional check on a local machine. Free services can sleep or exhaust their quotas.
+The exercise in `scripts/verify_free.py` runs against disposable PostgreSQL with verified TLS. It exercised database preparation, login, three model questions, a Kafka round trip and logout under 512 MiB. The restart drill also simulated a crash after committing an event and before publishing it. The new broker received the pending event. One completed record was skipped. The two local runs peaked at 287,051,776 and 252,620,800 bytes. This is a functional check on a local machine. Free services can sleep or exhaust their quotas.
 
 ## Repeat locally
 

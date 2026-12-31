@@ -90,6 +90,7 @@ async function authenticate(fields) {
 
 async function handler(req, res) {
   res.setHeader('Cache-Control','no-store')
+  res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   res.setHeader('Referrer-Policy','no-referrer')
   res.setHeader('X-Content-Type-Options','nosniff')
   res.setHeader('X-Frame-Options','DENY')
@@ -102,7 +103,6 @@ async function handler(req, res) {
   if (!req.url.startsWith('/signin/')) return protocol(req,res)
   // A no-referrer policy strips Origin from browser form posts. Preserve it only on this host.
   res.setHeader('Referrer-Policy','same-origin')
-  res.setHeader('Content-Security-Policy',"default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'")
   const {uid, prompt, params, session} = await provider.interactionDetails(req,res)
   if (req.url !== '/signin/' + uid || !clients.has(params.client_id) || params.scope !== 'openid')
     return res.writeHead(400).end()

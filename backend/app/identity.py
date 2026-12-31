@@ -141,6 +141,13 @@ def principal(request, admin=False):
 @router.get("/session")
 def session_info(request: Request):
     settings = get_settings()
+    captured = None
+    if settings.ARCHIVE_VIEW:
+        from app.dependencies import get_session_factory
+        with get_session_factory()() as db:
+            captured = db.scalar(text("SELECT captured_at FROM recovery.snapshot WHERE singleton"))
+        if not captured or datetime.now(timezone.utc) - captured >= timedelta(hours=24):
+            raise HTTPException(503, "Recovery snapshot expired")
     user = getattr(request.state, "user", None)
     if user:
         user = {
@@ -152,6 +159,7 @@ def session_info(request: Request):
         "user": user,
         "mode": settings.AUTH_MODE,
         "authenticator": bool(settings.MFA_ENCRYPTION_KEY),
+        "snapshot_at": captured,
         "recovery": settings.RECOVERY_ONLY,
         "recovery_origin": settings.RECOVERY_ORIGIN,
     }

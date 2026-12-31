@@ -11,6 +11,7 @@ import {
 } from 'lucide-react'
 import { API_BASE } from '../hooks/useApi'
 import './accounts.css'
+import { primary, destination, health } from './continuity'
 
 const Identity = createContext(null)
 export function useMember() {
@@ -27,6 +28,7 @@ const descriptions = {
 async function auth(path, method = 'GET', values) {
   const r = await fetch(API_BASE + '/auth/' + path, {
     method,
+    ...(path === 'session' && location.origin === primary ? { signal: AbortSignal.timeout(12000) } : {}),
     cache: 'no-store',
     credentials: 'same-origin',
     headers: values ? { 'Content-Type': 'application/json' } : {},
@@ -226,13 +228,30 @@ export function SessionBoundary({ children }) {
   useEffect(() => {
     let active = true
     let checking = false
+    let failures = 0
+    let configured
+    let retry
     async function check() {
-      if (checking) return
+      if (!active || checking || document.hidden) return
       checking = true
       try {
         const next = await auth('session')
+        configured = next.recovery_origin
+        if (location.origin === primary && !(await health())) throw Error('Not ready')
+        failures = 0
+        clearTimeout(retry)
         if (active) set(next)
       } catch {
+        if (!active) return
+        if (location.origin === primary && navigator.onLine) {
+          const target = destination(location.origin, configured, ++failures, true)
+          if (target) {
+            location.replace(target)
+            return
+          }
+          clearTimeout(retry)
+          retry = setTimeout(check, 5000)
+        }
         if (active)
           set((prev) =>
             prev?.enabled
@@ -251,6 +270,7 @@ export function SessionBoundary({ children }) {
     return () => {
       active = false
       clearInterval(timer)
+      clearTimeout(retry)
       window.removeEventListener('focus', check)
     }
   }, [])
@@ -290,7 +310,10 @@ export function SessionBoundary({ children }) {
         authenticator: state.authenticator,
       }}
     >
-      {state.recovery && <div role="status" style={{padding:'10px',background:'#104341',color:'#d1fff5',textAlign:'center'}}>Recovery workspace · Read-only access · Viewer SSO</div>}
+      {state.recovery && <div role="status" style={{padding:'10px',background:'#104341',color:'#d1fff5',textAlign:'center'}}>Recovery workspace · Read-only access · Viewer SSO
+        {state.snapshot_at && <span> · Snapshot from {new Date(state.snapshot_at).toUTCString()}. Recent changes may be missing.</span>}
+        {' '}<a style={{color:'#a4f4db'}} href={primary + '/demo#investigate'}>Check primary</a>
+      </div>}
       {children}
     </Identity.Provider>
   )

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; connect-src https://aiops-investigation.onrender.com https://aiops-recovery-room.onrender.com; style-src 'self'; script-src 'self'; base-uri 'none'; form-action 'none'">
+<title>AIOps · Workspace routing</title>
+<link rel="stylesheet" href="style.css">
+<main>
+  <header><span aria-hidden="true">◎</span> AIOps <small>Incident investigation</small></header>
+  <section>
+    <p class="label">WORKSPACE STATUS</p>
+    <h1 aria-live="polite">Checking availability…</h1>
+    <p id="info">The first visit after a quiet period can take about a minute. We'll open the primary workspace when it's ready.</p>
+    <div><a href="https://aiops-investigation.onrender.com/demo#investigate">Singapore <span id="main">Primary</span></a>
+    <a href="https://aiops-recovery-room.onrender.com/demo#investigate">Oregon <span id="backup">Read-only recovery</span></a></div>
+    <button hidden>Check again</button>
+  </section>
+  <footer>No credentials are shared between workspaces. Recovery requires viewer SSO.</footer>
+</main>
+<script type="module" src="./start.js"></script>
+</html>

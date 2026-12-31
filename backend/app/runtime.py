@@ -21,6 +21,15 @@ HEAD = "cc712e0e621f"
 
 
 def validate_release(settings):
+    if settings.ARCHIVE_URL:
+        from app.services.continuity import validate_target
+        if not settings.protected or not settings.MULTI_USER or settings.RECOVERY_ONLY:
+            raise RuntimeError("Only the protected primary may publish snapshots")
+        validate_target(settings.DATABASE_URL, settings.ARCHIVE_URL)
+    if settings.ARCHIVE_VIEW and not settings.RECOVERY_ONLY:
+        raise RuntimeError("Archive view requires the read-only profile")
+    if settings.ROUTER_ORIGIN and not re.fullmatch(r"https://[a-z0-9.-]+", settings.ROUTER_ORIGIN):
+        raise RuntimeError("Invalid health check origin")
     if settings.RECOVERY_ONLY and not (
         settings.protected and settings.MULTI_USER and settings.AUTH_MODE == "sso"
         and not settings.KAFKA_ENABLED and not settings.SEED_TRAINING_DATA
@@ -200,6 +209,10 @@ class OperatorGate:
                     out["X-Content-Type-Options"] = "nosniff"
                     out["X-Frame-Options"] = "DENY"
                     out["Cross-Origin-Resource-Policy"] = "same-origin"
+                    if (scope["path"] == "/ready" and self.settings.ROUTER_ORIGIN
+                            and headers.get("origin") == self.settings.ROUTER_ORIGIN):
+                        out["Access-Control-Allow-Origin"] = self.settings.ROUTER_ORIGIN
+                        out["Vary"] = "Origin"
                     out["Cross-Origin-Opener-Policy"] = "same-origin"
                     out["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
                     policy = (

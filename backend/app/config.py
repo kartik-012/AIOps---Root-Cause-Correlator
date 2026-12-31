@@ -48,6 +48,9 @@ class Settings(BaseSettings):
     LEGACY_OPERATOR: bool = False
     REPLICA_MODE: bool = False
     OIDC_CA_FILE: str = ""
+    ARCHIVE_URL: str = ''
+    ARCHIVE_VIEW: bool = False
+    ROUTER_ORIGIN: str = ''
     RECOVERY_ONLY: bool = False
     RECOVERY_ORIGIN: str = ''
     HARDEN_LOGIN: bool = False

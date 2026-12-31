@@ -54,6 +54,10 @@ async def lifespan(app: FastAPI):
             from app.kafka.embedded import broker
             app.state.broker = await stack.enter_async_context(broker())
         await stack.enter_async_context(services_lifespan(app))
+        if settings.ARCHIVE_URL:
+            from app.services.continuity import Publisher
+            app.state.publisher = Publisher(settings)
+            app.state.publisher.request()
         yield
 
 
@@ -214,6 +218,10 @@ async def add_process_time_header(request, call_next):
     import time
     start_time = time.perf_counter()
     response = await call_next(request)
+    if (settings.ARCHIVE_URL and getattr(request.state, "user", None)
+            and 200 <= response.status_code < 300):
+        request.app.state.publisher.request(changed=request.method in {"POST","PUT","PATCH","DELETE"}
+            and not request.url.path.startswith(("/api/v1/copilot/", "/api/v1/auth/logout")))
     process_time_ms = (time.perf_counter() - start_time) * 1000.0
     response.headers["X-Process-Time-Ms"] = f"{process_time_ms:.2f}"
     return response

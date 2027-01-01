@@ -1,14 +1,14 @@
 {
   "tool": "Trivy 0.77.0",
   "scope": "Locally built Dockerfile.release. Recognized OS and Python packages and secrets. Excludes remote builder, native-code analysis, model and identity host.",
-  "commit": "27cce5b04a60120b8712a7192195750e41686f1c",
-  "image": "sha256:9192f9fef6be76b3e084f78a947a70765959c93576dce9c1a3f1e1a9ced5fc1f",
+  "commit": "aaed895006c1197f9c6ab63c3245b5e7f6c18b4c",
+  "image": "sha256:151e34122fb9226f81bbd3afb6a07797c22ea9507d298efa406db3b46240041e",
   "os": {
     "Family": "wolfi",
     "Name": "20230201"
   },
   "advisory_database": "2026-12-31T07:08:14.143578721Z",
-  "scan_timestamp": "2027-01-01T04:43:37.631694747Z",
+  "scan_timestamp": "2027-01-01T11:29:05.602395031Z",
   "scanners": [
     "vuln",
     "secret"

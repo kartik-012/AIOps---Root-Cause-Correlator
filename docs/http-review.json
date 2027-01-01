@@ -1,11 +1,11 @@
 {
-  "scope": "Hosted Mozilla HTTP Observatory on six public hostnames. Local MDN HTTP Observatory 1.7.2 on the listed paths. Successful checks after warm-up. Initial requests to sleeping services included 502 and 503 responses. Header configuration only. No human penetration test or certification.",
+  "scope": "Hosted Mozilla HTTP Observatory on seven public hostnames. Local MDN HTTP Observatory 1.7.2 on the listed paths. Successful checks after warm-up. Initial requests to sleeping services included 502 and 503 responses. Header configuration only. No human penetration test or certification.",
   "hosted": [
     {
-      "id": 143815887,
+      "id": 143817577,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:15:26.075Z",
+      "scanned_at": "2027-01-01T11:31:38.539Z",
       "error": null,
       "grade": "A+",
       "score": 120,
@@ -15,10 +15,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143815949,
+      "id": 143817535,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-investigation.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:15:45.858Z",
+      "scanned_at": "2027-01-01T11:31:19.945Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -28,10 +28,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143815993,
+      "id": 143817583,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-operations-west.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:16:07.921Z",
+      "scanned_at": "2027-01-01T11:31:42.680Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -41,10 +41,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143815960,
+      "id": 143817540,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-recovery-room.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:15:50.434Z",
+      "scanned_at": "2027-01-01T11:31:24.645Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -54,10 +54,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143815969,
+      "id": 143817551,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-review-identity.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:15:54.542Z",
+      "scanned_at": "2027-01-01T11:31:28.683Z",
       "error": null,
       "grade": "A+",
       "score": 130,
@@ -67,13 +67,26 @@
       "tests_quantity": 12
     },
     {
-      "id": 143815979,
+      "id": 143817565,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-review-west.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:15:59.279Z",
+      "scanned_at": "2027-01-01T11:31:34.120Z",
       "error": null,
       "grade": "A+",
       "score": 130,
+      "status_code": 200,
+      "tests_failed": 0,
+      "tests_passed": 12,
+      "tests_quantity": 12
+    },
+    {
+      "id": 143817210,
+      "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-recovery-012-e5e1a3.web.app",
+      "algorithm_version": 6,
+      "scanned_at": "2027-01-01T11:27:54.079Z",
+      "error": null,
+      "grade": "A+",
+      "score": 135,
       "status_code": 200,
       "tests_failed": 0,
       "tests_passed": 12,
@@ -288,6 +301,25 @@
         "referrer-policy": "referrer-policy-private",
         "strict-transport-security": "hsts-implemented-max-age-at-least-six-months",
         "subresource-integrity": "sri-not-implemented-response-not-html",
+        "x-content-type-options": "x-content-type-options-nosniff",
+        "x-frame-options": "x-frame-options-implemented-via-csp",
+        "cross-origin-resource-policy": "corp-implemented-with-same-origin"
+      }
+    },
+    "https://aiops-recovery-012-e5e1a3.web.app/": {
+      "grade": "A+",
+      "score": 135,
+      "status": 200,
+      "tests": {
+        "content-security-policy": "csp-implemented-with-unsafe-inline-in-style-src-only",
+        "cookies": "cookies-not-found",
+        "cross-origin-embedder-policy": "coep-not-implemented",
+        "cross-origin-opener-policy": "coop-implemented-with-same-origin",
+        "cross-origin-resource-sharing": "cross-origin-resource-sharing-not-implemented",
+        "redirection": "redirection-all-redirects-preloaded",
+        "referrer-policy": "referrer-policy-private",
+        "strict-transport-security": "hsts-preloaded",
+        "subresource-integrity": "sri-not-implemented-but-all-scripts-loaded-from-secure-origin",
         "x-content-type-options": "x-content-type-options-nosniff",
         "x-frame-options": "x-frame-options-implemented-via-csp",
         "cross-origin-resource-policy": "corp-implemented-with-same-origin"

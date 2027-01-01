@@ -35,6 +35,13 @@ if (RECOVERY_ORIGIN || RECOVERY_CLIENT_SECRET) {
       RECOVERY_ORIGIN === WORKSPACE_ORIGIN) throw Error('Invalid recovery client')
   clients.set('aiops-recovery',{origin:RECOVERY_ORIGIN,secret:RECOVERY_CLIENT_SECRET})
 }
+const {WEST_ORIGIN, WEST_CLIENT_SECRET} = process.env
+if (WEST_ORIGIN || WEST_CLIENT_SECRET) {
+  if (!/^https:\/\/[a-z0-9.-]+$/.test(WEST_ORIGIN) || !WEST_CLIENT_SECRET ||
+      WEST_CLIENT_SECRET.length < 40 || [CLIENT_SECRET,RECOVERY_CLIENT_SECRET].includes(WEST_CLIENT_SECRET)
+      || [WORKSPACE_ORIGIN,RECOVERY_ORIGIN].includes(WEST_ORIGIN)) throw Error('Invalid second workspace')
+  clients.set('aiops-west',{origin:WEST_ORIGIN,secret:WEST_CLIENT_SECRET})
+}
 const provider = new Provider(issuer, {
   adapter: Adapter,
   clients: Array.from(clients, ([id,client]) => ({ client_id: id, client_secret: client.secret,
@@ -97,7 +104,10 @@ async function handler(req, res) {
   res.setHeader('Permissions-Policy','camera=(), microphone=(), geolocation=()')
   res.setHeader('Cross-Origin-Resource-Policy','same-origin')
   res.setHeader('Strict-Transport-Security','max-age=31536000')
-  if (req.url === '/healthz') return res.end('ok')
+  if (req.url === '/healthz' || req.url === '/.well-known/openid-configuration') {
+    try { await ready() } catch { return res.writeHead(503).end('Identity store unavailable') }
+    if (req.url === '/healthz') return res.end('ok')
+  }
   if (req.headers.host !== new URL(issuer).host) return res.writeHead(400).end()
   if (req.url === '/') return res.writeHead(302,{Location:WORKSPACE_ORIGIN+'/demo'}).end()
   if (!req.url.startsWith('/signin/')) return protocol(req,res)

@@ -30,6 +30,6 @@ if (target && !controller.signal.aborted) {
   info.textContent = 'Check your connection and try again. You can also open any workspace directly.'
   retry.hidden = false
   if (!controller.signal.aborted && navigator.onLine) {
-    location.replace('https://kartik-012.github.io/AIOps---Root-Cause-Correlator/#investigate')
+    location.replace('https://aiops-recovery-012-e5e1a3.web.app/#investigate')
   }
 }

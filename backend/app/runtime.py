@@ -235,7 +235,10 @@ class OperatorGate:
                               and self.settings.ROUTER_ORIGIN and origin == self.settings.ROUTER_ORIGIN)
                     samples = (
                         scope["path"] == "/ready" and scope.get("method") == "GET"
-                        and origin == "https://kartik-012.github.io"
+                        and origin in {
+                            "https://kartik-012.github.io",
+                            "https://aiops-recovery-012-e5e1a3.web.app",
+                        }
                         and self.settings.PUBLIC_ORIGIN in {
                             "https://aiops-investigation.onrender.com",
                             "https://aiops-operations-west.onrender.com",

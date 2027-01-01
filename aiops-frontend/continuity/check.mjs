@@ -5,10 +5,11 @@ import vm from 'node:vm'
 import { choose, sites, target, probe } from './routes.mjs'
 import { fromFixture } from './records.mjs'
 import { handoff, lookupRecord, signals } from '../src/investigate/model.js'
-import { entry } from '../src/components/continuity.js'
+import { entry, alternateEntry } from '../src/components/continuity.js'
 
 test('fixed routes select the first usable service or switch to exercises',async ()=>{
-  assert.equal(entry+'/', 'https://kartik-012.github.io/AIOps---Root-Cause-Correlator/')
+  assert.equal(entry,'https://aiops-recovery-012-e5e1a3.web.app')
+  assert.equal(alternateEntry+'/', 'https://kartik-012.github.io/AIOps---Root-Cause-Correlator/')
   for(const i of [0,1,2,null]){
     const visited=[]
     const choice=await choose(async origin=>{

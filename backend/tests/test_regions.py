@@ -88,6 +88,12 @@ async def test_anonymous_root_stays_private_with_restrictive_csp():
 
 
 @pytest.mark.parametrize("host, origin, path, allowed", [
+    ("https://aiops-operations-west.onrender.com", "https://aiops-recovery-012-e5e1a3.web.app", "/ready", True),
+    ("https://aiops-investigation.onrender.com", "https://aiops-recovery-012-e5e1a3.web.app", "/ready", True),
+    ("https://aiops-recovery-room.onrender.com", "https://aiops-recovery-012-e5e1a3.web.app", "/ready", True),
+    ("https://aiops-operations-west.onrender.com", "https://aiops-recovery-012-e5e1a3.web.app", "/health", False),
+    ("https://aiops-recovery-room.onrender.com", "https://aiops-recovery-012-e5e1a3.web.app", "/ready/west", False),
+    ("https://aiops-investigation.onrender.com", "https://unrelated.web.app", "/ready", False),
     ("https://aiops-operations-west.onrender.com", "https://kartik-012.github.io", "/ready", True),
     ("https://aiops-investigation.onrender.com", "https://kartik-012.github.io", "/ready", True),
     ("https://aiops-recovery-room.onrender.com", "https://kartik-012.github.io", "/ready", True),

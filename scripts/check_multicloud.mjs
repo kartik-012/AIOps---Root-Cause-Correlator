@@ -3,8 +3,15 @@ import { readdir, readFile } from 'node:fs/promises'
 import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { choose, sites, target } from '../aiops-frontend/continuity/routes.mjs'
-import { entry } from '../aiops-frontend/src/components/continuity.js'
+import { entry as preferred, alternateEntry } from '../aiops-frontend/src/components/continuity.js'
 const dir=new URL('../aiops-frontend/continuity/dist/', import.meta.url)
+const entry=process.argv.includes('--github') ? alternateEntry : preferred
+function checkHeaders(response) {
+  if (entry===alternateEntry) return
+  assert.equal(response.headers.get('x-frame-options'),'DENY')
+  assert.equal(response.headers.get('x-content-type-options'),'nosniff')
+  assert.ok(response.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"))
+}
 const origin=new URL(entry).origin
 const get=(url,headers={})=>fetch(url,{headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(90000)})
 const sha=b=>createHash('sha256').update(b).digest('hex')
@@ -13,10 +20,13 @@ for(let i=0;i<files.length;i+=4){
   await Promise.all(files.slice(i,i+4).map(async n=>{
     const r=await get(entry+'/'+n)
     assert.equal(r.status,200,n)
+    checkHeaders(r)
     assert.equal(sha(Buffer.from(await r.arrayBuffer())),sha(await readFile(new URL(n,dir))),n)
   }))
 }
-assert.equal(sha(Buffer.from(await (await get(entry+'/')).arrayBuffer())),sha(await readFile(new URL('index.html',dir))))
+const root=await get(entry+'/')
+checkHeaders(root)
+assert.equal(sha(Buffer.from(await root.arrayBuffer())),sha(await readFile(new URL('index.html',dir))))
 console.log(files.length,'public files match the local release')
 if(!process.argv.includes('--assets-only')){
   const status=new Map()
@@ -47,6 +57,6 @@ if(!process.argv.includes('--assets-only')){
   for(const file of ['index.html','start.js']){
     const deployed=await get(router+file)
     assert.equal(deployed.status,200)
-    assert.ok((await deployed.text()).includes(entry+'/#investigate'))
+    assert.ok((await deployed.text()).includes(preferred+'/#investigate'))
   }
 }

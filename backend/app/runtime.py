@@ -250,6 +250,9 @@ class OperatorGate:
                             "img-src 'self' data: blob:; font-src 'self' data:; worker-src 'self' blob:; "
                             "connect-src 'self' " + socket
                         )
+                    elif scope["path"] == "/" or message["status"] >= 400:
+                        # JSON and denial responses need no executable resources.
+                        policy += "; default-src 'none'; script-src 'none'"
                     out["Content-Security-Policy"] = policy
                     if self.settings.protected:
                         out["Strict-Transport-Security"] = "max-age=31536000"

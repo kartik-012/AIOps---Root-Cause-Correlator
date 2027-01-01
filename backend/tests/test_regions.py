@@ -66,3 +66,22 @@ def test_recovery_session_cannot_be_promoted(monkeypatch):
     assert len(key)==64 and identity(db,key)==row
     row["role"]="admin"
     assert identity(db,key) is None
+
+
+@pytest.mark.asyncio
+async def test_anonymous_root_stays_private_with_restrictive_csp():
+    from app.runtime import OperatorGate
+    from starlette.datastructures import Headers
+
+    sent = []
+    async def send(message):
+        sent.append(message)
+
+    async def app(*args):
+        pytest.fail("anonymous root should be intercepted")
+
+    scope = dict(type="http", method="GET", path="/", headers=[], query_string=b"")
+    await OperatorGate(app, config())(scope, None, send)
+    assert sent[0]["status"] == 401
+    policy = Headers(raw=sent[0]["headers"])["content-security-policy"]
+    assert "default-src 'none'" in policy and "frame-ancestors 'none'" in policy

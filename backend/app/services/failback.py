@@ -178,9 +178,17 @@ class Failback:
             site, stamp = session.get_transaction()._decision
             local = Version(*connection.exec_driver_sql(
                 "SET LOCAL aiops.routed='yes';" + READ[site]).one())
-            if not local.flag or local.stamp != stamp:
-                raise SQLAlchemyError("Writer changed during transaction start")
-            connection.info["writer_stamp"] = stamp
+            if not local.flag:
+                raise SQLAlchemyError("Inactive writer")
+            if local.stamp != stamp:
+                # Another transaction can finish between get_bind and checkout.
+                # No user SQL has run. Confirm the new version on the same site
+                # once. Never rebind a transaction or retry a submitted write.
+                confirmed = writer.select()
+                if confirmed != (site, local.stamp):
+                    raise SQLAlchemyError("Writer changed during transaction start")
+                session.get_transaction()._decision = confirmed
+            connection.info["writer_stamp"] = local.stamp
 
         factory = sessionmaker(class_=RoutedSession, autoflush=False)
         factory.writer = writer

@@ -145,6 +145,14 @@ def failback_drill(url,engine,audit,add):
         expected.append(label)
         assert audit(router.engines[site])==expected
     write('synchronized','primary')
+    with factory() as starting:
+        assert starting.get_bind() is p
+        write('concurrent-checkout','primary')
+        add(starting,'confirmed-before-sql')
+        starting.commit()
+        expected.append('confirmed-before-sql')
+        assert audit(p)==audit(s)==expected
+    print('Concurrent commit before first SQL verified with a fresh decision')
     with factory() as stale:
         add(stale,'stale')
         online('preferred',False)

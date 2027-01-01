@@ -29,6 +29,14 @@ The entry may read a single public readiness boolean at the three application ho
 
 The automated browser cache test covers only the explicit list of bundled files and verifies that other caches survive activation. The live comparison matched all 30 public assets. There was no induced live provider shutdown. Initial checks while services woke up included HTTP 502 and 503. The published HTTP grades reflect the successful warm checks. See [recovery scope and reproduction](MULTICLOUD.md).
 
+## Hosted drill review on 1 January 2027
+
+Mozilla's hosted service reported A+ and 12 passing tests on each of the seven hosts after warm-up. The [saved results](http-review.json) distinguish these from the earlier local path checks. The legacy Pages backup remains outside the seven.
+
+The isolated Supabase project was created with the Data API off. Before the drill, 22 public tables and the authority table had row security enabled. A test statement hit the inactive writer guard. The SQL check counted 21 enabled writer triggers, 23 internal policies and zero table grants for anon, authenticated and service_role. After the drill the [Supabase Security Advisor](https://supabase.com/docs/guides/observability/advisors) reported zero errors, warnings or suggestions. This examines database configuration within its supported rules.
+
+The client negotiated TLS 1.3 on all five connections and required channel binding. The Supabase project-wide enforcement switch was off at inspection. Enable and verify server-side SSL enforcement before provisioning persistent users. Both temporary logins were disabled, both passwords removed and zero remaining sessions verified. Only four synthetic audit entries remain in the dedicated test databases. No live user data was transferred. See [the hosted drill](MULTICLOUD.md#hosted-database-drill-on-1-january-2027) for the limits of this exercise.
+
 ## Items for independent review
 
 The assessor should be independent of the implementation team. Confirm the scope and cloud provider rules in writing before any engagement. Give the assessor a separate environment with synthetic records, accounts for each role and redacted configuration. Keep real credentials, monitoring tokens and production databases out of the assessment package.

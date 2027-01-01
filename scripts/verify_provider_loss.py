@@ -1,4 +1,5 @@
 """Run the release against three isolated PostgreSQL servers. No external targets."""
+import argparse
 from contextlib import ExitStack
 from pathlib import Path
 import secrets
@@ -35,6 +36,13 @@ for host, profile, roles in [
 ]:
     url=os.environ[host.upper()]
     admin=create_engine(url,hide_parameters=True)
+    if host=='reserve' and os.environ.get('SIMULATE_SUPABASE')=='1':
+        with admin.connect().execution_options(isolation_level='AUTOCOMMIT') as conn:
+            conn.exec_driver_sql(Path('/standby.sql').read_text().replace('%','%%'))
+        with admin.begin() as conn:
+            for role in roles:
+                conn.exec_driver_sql('ALTER ROLE '+role+' LOGIN PASSWORD %s',(os.environ[host+role],))
+        continue
     with admin.begin() as conn:
         for role in roles:
             conn.exec_driver_sql('CREATE ROLE '+role+' LOGIN PASSWORD %s',(os.environ[host+role],))
@@ -108,6 +116,10 @@ def discard(*args):
 
 
 def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('--supabase', action='store_true',
+                        help='Install the Supabase standby schema on the disposable reserve')
+    options = parser.parse_args()
     with ExitStack() as stack:
         net='aiops-drill-'+secrets.token_hex(6)
         folder=Path(stack.enter_context(tempfile.TemporaryDirectory())).resolve()
@@ -159,7 +171,15 @@ def main():
             config[key]=address(node,role,pw)
         cert=['-v',str(ca)+':/ca.crt:ro']
         setup={**config,**private}
-        docker('run','--rm','-i','--network',net,*cert,'-v',str(ROOT/'deploy')+':/deploy:ro',
+        mounts = []
+        if options.supabase:
+            from verify_supabase import SUPABASE_DEFAULTS, build
+            schema = folder / 'standby.sql'
+            schema.write_text(SUPABASE_DEFAULTS + '\n' + build(), encoding='utf-8')
+            schema.chmod(0o644)
+            mounts = ['-v', str(schema) + ':/standby.sql:ro']
+            setup['SIMULATE_SUPABASE'] = '1'
+        docker('run','--rm','-i','--network',net,*cert,*mounts,'-v',str(ROOT/'deploy')+':/deploy:ro',
                *[part for key in setup for part in ('-e',key)],IMAGE,'python','-',env=setup,input=SETUP)
         def server(alias):
             return start(alias,IMAGE,{**config,'PUBLIC_ORIGIN':'https://'+alias+'.example'},

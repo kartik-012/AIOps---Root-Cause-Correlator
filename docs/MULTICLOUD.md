@@ -47,9 +47,40 @@ Earlier live verification used both identity services with MFA and the pre-enrol
 
 Disposable PostgreSQL tests covered physical promotion, writer loss, a post-promotion write, rejection of a stale writer, quorum loss and automatic failback. See [database controls](WRITER.md) and [security evidence](SECURITY-REVIEW.md). The promotion drill in Docker took 2.047 seconds from stop to readiness in one run. That measurement applies only to the test fixture.
 
+## Hosted database drill on 1 January 2027
+
+A client on the operator's computer ran the application's Failback router against an isolated Neon database in Singapore and an isolated Supabase Free database in Mumbai. The third vote came from a temporary PostgreSQL container listening on loopback. Only synthetic audit entries were written. To simulate an outage the client withheld connections to selected participants. The production sites stayed online.
+
+| Step | Observed result | Seconds to commit |
+| --- | --- | ---: |
+| All participants reachable | Neon accepted the baseline record | 6.33 |
+| Preferred site unavailable | Supabase accepted the next record | 3.81 |
+| Preferred site and witness unavailable | The router refused the write | — |
+| New client with witness restored | Supabase accepted a third record | 3.81 |
+| Preferred site restored | The router repaired Neon and wrote a fourth record there | 6.25 |
+
+The times include connection setup in a single run. They exclude cloud failure detection and application startup. All three participants agreed at epoch 7. The test compared every row across 21 tables and matched four audit records with no users or incidents. Both Supabase application passwords were cleared and their logins disabled. The local witness was removed. The two sites retain the synthetic drill records and must stay separate from the production voting group.
+
+This tests the database router using real managed databases. Live web requests still go to Render and the original Neon group. An outage of Render or Neon can interrupt writes. No independent application, independent issuer or permanent third voting site was switched into service.
+
+## Repeating the test safely in Docker
+
+Use Python with the backend dependencies installed. The following exercises require no cloud credentials. The second profile uses the same standby schema, API roles and row security policies as the hosted test.
+
+```sh
+docker build -t aiops-interview:release -f Dockerfile.release .
+python scripts/test_writer_sites.py
+python scripts/verify_supabase.py
+python scripts/verify_provider_loss.py --supabase
+```
+
+The [schema generator](../scripts/prepare_supabase.py) prints a password-free SQL transaction for a dedicated empty Supabase project. It refuses an occupied target, installs the application schema and creates two disabled logins. The [empty standby check](../deploy/check-empty-standby.sql) uses a zero-row statement to confirm the inactive guard. Use it only before bootstrap. A second installation and use of the empty check after initialization are expected to fail.
+
+For a future isolated installation, turn off the Data API at creation. Verify [direct PostgreSQL connectivity](https://supabase.com/docs/guides/database/connecting-to-postgres) from each server before enabling roles. This project resolved to IPv6 only. The operator's computer established TLS 1.3 using the project CA from Database Settings. Local Docker had no IPv6 route to the hosted endpoint. Use sslmode=verify-full, channel_binding=require and a mounted sslrootcert for each applicable URL. The client must verify the hostname. [Neon terminates TLS at its proxy](https://neon.com/docs/connect/connect-securely). The deployment check inspects client encryption on all five connections and requires a server-side TLS indication for non-Neon servers. For a hosting change, verify the provider network separately.
+
 ## Writable recovery drill
 
-Run from the project root with Docker in Linux container mode.
+Build the release image before either provider-loss test. Run from the project root with Docker in Linux container mode.
 
 ```sh
 docker build -t aiops-interview:release -f Dockerfile.release .
@@ -64,11 +95,11 @@ The [read-only deployment check](../scripts/check_writer_sites.py) verifies writ
 
 [Firebase Hosting](https://firebase.google.com/docs/hosting/full-config) and [GitHub Pages](https://docs.github.com/en/pages/getting-started-with-github-pages/what-is-github-pages) serve static files. Both live applications, both issuers, the archive server and the model host share Render. Neon still supplies both writable data locations and the witness. [Free Render resources](https://render.com/docs/free) share quotas and can sleep. The independent route and sample workspace provide partial continuity. They cannot maintain live writes through a provider-wide failure.
 
-Full writable continuity needs a separately hosted application and issuer, independent PostgreSQL storage, a quorum that survives either provider going offline and a tested restore path. Before routing users there, validate identity callbacks, isolation of signing secrets, data agreement, rejection of the old writer, post-failover writes and safe return to the preferred region. No second writable provider or billing account was provisioned.
+Full writable continuity needs a separately hosted application and issuer, independent PostgreSQL storage, a quorum that survives either provider going offline and a tested restore path. Before routing users there, validate identity callbacks, isolation of signing secrets, data agreement, rejection of the old writer, post-failover writes and safe return to the preferred region. The separate cloud databases below contain drill data only. No paid service was enabled.
 
 ## Staging an independent server
 
-The [Railway build configuration](../deploy/railway.json) selects the existing release image and checks /ready. It is unprovisioned. When a verified no-payment workspace is available, use the repository root with /deploy/railway.json as the [configuration path](https://docs.railway.com/reference/config-as-code), target port 8001 and PORT=8001. Verify outbound PostgreSQL access, persistent storage terms and actual [free-plan limits](https://docs.railway.com/pricing/free-plan) first. A temporary trial cannot establish sustained availability.
+The [Railway build configuration](../deploy/railway.json) selects the existing release image and checks /ready. On 1 January 2027 Railway confirmed a Free workspace, then repeatedly declined new projects because deploys on free and trial plans were temporarily paused. No application was deployed there. When deployment resumes, use the repository root with /deploy/railway.json as the [configuration path](https://docs.railway.com/reference/config-as-code), target port 8001 and PORT=8001. Verify outbound PostgreSQL access, persistent storage terms and actual [free-plan limits](https://docs.railway.com/pricing/free-plan) first. A temporary trial cannot establish sustained availability.
 
 Use a fresh staging data set with direct PostgreSQL connections, pgvector on both data servers, channel binding, full TLS verification and a separate metadata witness. Use the five roles and connection variables documented in [the writer guide](WRITER.md). Assign the new server its own HTTPS PUBLIC_ORIGIN and protected secrets. Register exact callback URLs at both issuers before testing hybrid login. Check the independent host's /ready response, authentication, Kafka journal, failback and the read-only consistency check before allowing automatic navigation. Only add the verified address to the fixed site list and content policy after those checks pass.
 

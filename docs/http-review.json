@@ -2,10 +2,10 @@
   "scope": "Hosted Mozilla HTTP Observatory on seven public hostnames. Local MDN HTTP Observatory 1.7.2 on the listed paths. Successful checks after warm-up. Initial requests to sleeping services included 502 and 503 responses. Header configuration only. No human penetration test or certification.",
   "hosted": [
     {
-      "id": 143817577,
+      "id": 143822744,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:31:38.539Z",
+      "scanned_at": "2027-01-01T12:22:04.365Z",
       "error": null,
       "grade": "A+",
       "score": 120,
@@ -15,10 +15,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143817535,
+      "id": 143822884,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-investigation.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:31:19.945Z",
+      "scanned_at": "2027-01-01T12:23:57.331Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -28,10 +28,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143817583,
+      "id": 143822750,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-operations-west.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:31:42.680Z",
+      "scanned_at": "2027-01-01T12:22:08.367Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -41,10 +41,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143817540,
+      "id": 143822721,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-recovery-room.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:31:24.645Z",
+      "scanned_at": "2027-01-01T12:21:49.312Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -54,10 +54,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143817551,
+      "id": 143822889,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-review-identity.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:31:28.683Z",
+      "scanned_at": "2027-01-01T12:24:02.899Z",
       "error": null,
       "grade": "A+",
       "score": 130,
@@ -67,10 +67,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143817565,
+      "id": 143822893,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-review-west.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:31:34.120Z",
+      "scanned_at": "2027-01-01T12:24:08.049Z",
       "error": null,
       "grade": "A+",
       "score": 130,
@@ -80,10 +80,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143817210,
+      "id": 143822709,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-recovery-012-e5e1a3.web.app",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T11:27:54.079Z",
+      "scanned_at": "2027-01-01T12:21:37.623Z",
       "error": null,
       "grade": "A+",
       "score": 135,

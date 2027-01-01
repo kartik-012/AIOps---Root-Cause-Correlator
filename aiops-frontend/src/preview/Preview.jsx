@@ -550,11 +550,11 @@ function Assistant({ close, go }) {
         </button>
       </div>
       <h3>Ask about INC-4821</h3>
-      <Copilot preview jump={chapter=>{close();go(chapter)}} />
+      <Copilot preview offline={import.meta.env.MODE === 'continuity'} jump={chapter=>{close();go(chapter)}} />
     </dialog>
   )
 }
-export default function Preview({ still, toggle }) {
+export default function Preview({ still, toggle, training = false }) {
   const [light, theme] = useState(false),
     [help, open] = useState(false)
   const [lab, setLab] = useState({ ...scenarios[0], target: 100 })
@@ -659,8 +659,8 @@ export default function Preview({ still, toggle }) {
             >
               <MessageSquare />
             </button>
-            <a href="#console">
-              Open console <MoveUpRight size={16} />
+            <a href={training ? "#investigate" : "#console"}>
+              {training ? 'Investigate' : 'Open console'} <MoveUpRight size={16} />
             </a>
           </div>
         </header>

@@ -85,3 +85,28 @@ async def test_anonymous_root_stays_private_with_restrictive_csp():
     assert sent[0]["status"] == 401
     policy = Headers(raw=sent[0]["headers"])["content-security-policy"]
     assert "default-src 'none'" in policy and "frame-ancestors 'none'" in policy
+
+
+@pytest.mark.parametrize("host, origin, path, allowed", [
+    ("https://aiops-operations-west.onrender.com", "https://kartik-012.github.io", "/ready", True),
+    ("https://aiops-investigation.onrender.com", "https://kartik-012.github.io", "/ready", True),
+    ("https://aiops-recovery-room.onrender.com", "https://kartik-012.github.io", "/ready", True),
+    ("https://app.example", "https://kartik-012.github.io", "/ready", False),
+    ("https://aiops-operations-west.onrender.com", "https://other.github.io", "/ready", False),
+    ("https://aiops-operations-west.onrender.com", "https://kartik-012.github.io", "/health", False),
+    ("https://aiops-recovery-room.onrender.com", "https://kartik-012.github.io", "/ready/west", False),
+    ("https://aiops-recovery-room.onrender.com", "https://router.example", "/ready/west", True),
+])
+def test_readiness_sharing(host, origin, path, allowed):
+    from starlette.responses import JSONResponse
+    from starlette.testclient import TestClient
+    from app.runtime import OperatorGate
+
+    async def endpoint(scope, receive, send):
+        await JSONResponse({"ready": True})(scope, receive, send)
+
+    app = OperatorGate(endpoint, config(PUBLIC_ORIGIN=host, ROUTER_ORIGIN="https://router.example"))
+    response = TestClient(app, base_url=host).get(path, headers={"Origin": origin})
+    assert response.status_code == 200
+    assert response.headers.get("access-control-allow-origin") == (origin if allowed else None)
+    assert "access-control-allow-credentials" not in response.headers

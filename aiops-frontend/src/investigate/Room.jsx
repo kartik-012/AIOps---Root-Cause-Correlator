@@ -252,7 +252,27 @@ function Review({ data, select }) {
   )
 }
 
-function Investigation({ id, select, still, member }) {
+function ExerciseNotes({ data, update }) {
+  const [message, report] = useState('')
+  const key = 'aiops-drill-' + data.incident.id
+  return <div className="dr-notes">
+    <label>Practice handoff
+      <textarea maxLength={1000} value={data.team.events[0]?.note || ''} onChange={e=>{
+        const note=e.target.value
+        const events=note?[{actor:'Local',kind:'note',note,occurred_at:new Date().toISOString()}]:[]
+        update({...data,team:{...data.team,events}})
+        try {
+          if(note) sessionStorage.setItem(key,JSON.stringify(events))
+          else sessionStorage.removeItem(key)
+          report(note?'Saved in this tab only.':'Cleared.')
+        } catch {report('Export to keep this note. Browser storage is unavailable.')}
+      }} placeholder="Use sample data only. Include observations and the next check."/>
+    </label>
+    <p role="status">{message || 'Practice notes stay in this tab and are included in the handoff export.'}</p>
+  </div>
+}
+
+function Investigation({ id, select, still, member, library }) {
   const [data, set] = useState(null)
   const [error, fail] = useState('')
   const [tab, open] = useState('Evidence')
@@ -265,6 +285,19 @@ function Investigation({ id, select, still, member }) {
     try {
       if (id === 'example') {
         set(example)
+        return true
+      }
+      if (library) {
+        const fixture = library.find(x => x.incident.id === id)
+        if (!fixture) throw Error('Choose an exercise from the incident library.')
+        let events = []
+        try {
+          const saved = JSON.parse(sessionStorage.getItem('aiops-drill-' + id))
+          if (Array.isArray(saved) && typeof saved[0]?.note === 'string')
+            events = [{kind:'note',actor:'Local',note:saved[0].note.slice(0,1000),occurred_at:String(saved[0].occurred_at)}]
+        } catch { /* Storage may be disabled. */ }
+        set({...fixture,team:{phase:'practice',events}})
+        fail('')
         return true
       }
       const r = await fetch(endpoint(id), { cache: 'no-store' })
@@ -462,10 +495,10 @@ function Investigation({ id, select, still, member }) {
           </section>
           <section hidden={tab !== 'Copilot'}>
             {!d.simulated ? (
-              <Copilot detail={d} investigation={data} />
+              <Copilot offline={!!library} detail={d} investigation={data} />
             ) : (
               <Copilot
-                preview
+                offline={!!library} preview
                 jump={(chapter) => {
                   location.hash = '#preview/' + chapter
                 }}
@@ -473,17 +506,17 @@ function Investigation({ id, select, still, member }) {
             )}
           </section>
           <section hidden={tab !== 'Team'}>
-            <Team data={data} member={member} refresh={refresh} />
+            {library && data.team ? <ExerciseNotes data={data} update={set}/> : <Team data={data} member={member} refresh={refresh} />}
           </section>
         </div>
       </div>
       <footer>
         <span>
-          {d.simulated
+          {(library || d.simulated)
             ? 'Training data'
             : 'Source · stored incident and current service graph'}
         </span>
-        {!member?.recovery && <a href={d.simulated ? '#console' : '#console/' + d.id}>
+        {!library && !member?.recovery && <a href={d.simulated ? '#console' : '#console/' + d.id}>
           Open full console <ArrowRight />
         </a>}
       </footer>
@@ -491,7 +524,7 @@ function Investigation({ id, select, still, member }) {
   )
 }
 
-export default function Room({ still, toggle }) {
+export default function Room({ still, toggle, library }) {
   const member = useMember()
   const [records, load] = useState([])
   const [problem, report] = useState('')
@@ -504,13 +537,19 @@ export default function Room({ still, toggle }) {
       change(location.hash)
     }
     window.addEventListener('hashchange', changed)
+    if (library) {
+      load(library.map(({incident:d}) => ({incident_id:d.id, root_cause_service:d.root_cause_service_name,
+        root_cause_type:d.root_cause_type, timestamp_start:d.timestamp_start, confidence:d.confidence_at_detection})))
+      ready(true)
+      return () => window.removeEventListener('hashchange', changed)
+    }
     api
       .getIncidents({ limit: 500 })
       .then((list) => load(list.filter((x) => !x.simulated)))
       .catch(() => report('Incident list unavailable.'))
       .finally(() => ready(true))
     return () => window.removeEventListener('hashchange', changed)
-  }, [])
+  }, [library])
   const current =
     route.split('/')[1] ||
     records[0]?.incident_id ||
@@ -554,9 +593,9 @@ export default function Room({ still, toggle }) {
             <ArrowLeft /> AI preview
           </a>}
           <button onClick={() => dialog.current.showModal()}>
-            {records.length} recent · switch incident <ChevronDown />
+            {records.length} {library ? "exercises" : "recent"} · switch incident <ChevronDown />
           </button>
-          {!member?.recovery && <a href="#console">
+          {!library && !member?.recovery && <a href="#console">
             <PanelRight /> Console
           </a>}
         </div>
@@ -572,6 +611,7 @@ export default function Room({ still, toggle }) {
             id={current}
             still={still}
             member={member}
+            library={library}
             select={select}
           />
         )}

@@ -16,7 +16,7 @@ const prompts = [
   'What should I check next?',
 ]
 
-export function Copilot({ detail, investigation, preview = false, jump }) {
+export function Copilot({ detail, investigation, preview = false, jump, offline = false }) {
   const incident = preview ? 'INC-4821' : detail?.id
   const [status, setStatus] = useState(null)
   const [query, setQuery] = useState('')
@@ -28,6 +28,10 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
   const [message, setMessage] = useState('')
   const request = useRef(null)
   useEffect(() => {
+    if (offline) {
+      setStatus({ configured: false })
+      return
+    }
     const controller = new AbortController()
     fetch(API_BASE + '/copilot/status', { signal: controller.signal })
       .then((r) => (r.ok ? r.json() : Promise.reject()))
@@ -39,9 +43,9 @@ export function Copilot({ detail, investigation, preview = false, jump }) {
       controller.abort()
       request.current?.abort()
     }
-  }, [])
+  }, [offline])
   const disabled = !preview && (!incident || detail.simulated)
-  const model = status?.configured && !fallback
+  const model = !offline && status?.configured && !fallback
   const generating = model && draft && status.generator
   const cloud = model && !['local', 'semantic'].includes(status.provider)
 

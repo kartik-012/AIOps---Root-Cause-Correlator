@@ -230,9 +230,20 @@ class OperatorGate:
                     out["X-Content-Type-Options"] = "nosniff"
                     out["X-Frame-Options"] = "DENY"
                     out["Cross-Origin-Resource-Policy"] = "same-origin"
-                    if (scope["path"] in ("/ready", "/ready/west") and self.settings.ROUTER_ORIGIN
-                            and headers.get("origin") == self.settings.ROUTER_ORIGIN):
-                        out["Access-Control-Allow-Origin"] = self.settings.ROUTER_ORIGIN
+                    origin = headers.get("origin")
+                    router = (scope["path"] in ("/ready", "/ready/west")
+                              and self.settings.ROUTER_ORIGIN and origin == self.settings.ROUTER_ORIGIN)
+                    samples = (
+                        scope["path"] == "/ready" and scope.get("method") == "GET"
+                        and origin == "https://kartik-012.github.io"
+                        and self.settings.PUBLIC_ORIGIN in {
+                            "https://aiops-investigation.onrender.com",
+                            "https://aiops-operations-west.onrender.com",
+                            "https://aiops-recovery-room.onrender.com",
+                        }
+                    )
+                    if router or samples:
+                        out["Access-Control-Allow-Origin"] = origin
                         out["Vary"] = "Origin"
                     out["Cross-Origin-Opener-Policy"] = "same-origin"
                     out["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"

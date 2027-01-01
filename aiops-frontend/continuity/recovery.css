@@ -1,0 +1,26 @@
+.dr-entry,.dr-strip{font-family:'Inter Variable',system-ui,sans-serif;color:#eef6f8}
+.dr-entry{max-width:650px;margin:auto;padding:clamp(32px,9vh,105px) 22px;min-height:100svh;display:grid;align-content:center;gap:30px}
+body:has(.dr-entry){background:radial-gradient(ellipse at 30% 0%,#15343d,transparent 60%),#070f15}
+.dr-entry header,.dr-entry small,.dr-entry a,.dr-entry a span,.dr-strip,.dr-entry nav{display:flex;align-items:center;gap:12px}
+.dr-entry header{font-size:24px;font-weight:700;letter-spacing:-.05em}
+.dr-entry header span,.dr-entry small{font:12px 'IBM Plex Mono',monospace;letter-spacing:.12em}
+.dr-entry header span{margin-left:auto;color:#a8bcca}
+.dr-entry article{padding-block:34px;border-block:1px solid #30444a}
+.dr-entry h1{font-size:clamp(31px,5vw,45px);letter-spacing:-.045em;margin:14px 0}
+.dr-entry p,.dr-entry footer,.dr-strip span{font-size:15px;line-height:1.6;color:#a5bec9}
+.dr-entry footer{font-size:13px}
+.dr-entry section{display:grid;gap:9px;margin:24px 0}
+.dr-entry small,.dr-entry svg,.dr-entry a span,.dr-strip strong{color:#78e2d0}
+.dr-entry a,.dr-strip a{color:inherit;text-decoration:none;font-weight:600}
+.dr-entry a{padding:16px 18px;background:#12232c;border:1px solid #29434b;border-radius:12px;justify-content:space-between;transition:background .2s,border .2s}
+.dr-entry a span{font-size:13px}
+.dr-entry nav{flex-wrap:wrap}
+.dr-entry nav a{font-size:14px;justify-content:center;flex:auto}
+.dr-entry nav a:first-child{background:#b6f582;color:#0f1915}
+.dr-entry a:hover{border-color:#7fe1ce}
+.dr-strip{background:#10232d;gap:18px;flex-wrap:wrap;padding:12px 4%;font-size:13px;border-bottom:1px solid #31505c}
+.dr-strip span{margin-right:auto;font-size:12px}
+.dr-strip a:hover{text-decoration:underline}
+.dr-notes textarea{display:block;width:100%;margin-block:16px;min-height:120px;padding:12px;background:#0a161f;color:inherit;border:1px solid #396270;border-radius:8px}
+@media(max-width:590px){.dr-strip{gap:10px;font-size:12px}.dr-strip span{order:5;width:100%}.dr-strip strong{margin-right:auto}.dr-entry header span{font-size:10px}.dr-entry a{padding:14px}}
+@media(prefers-reduced-motion:no-preference){.dr-entry small svg{animation:dr-pulse 1.8s ease-in-out infinite alternate}@keyframes dr-pulse{to{opacity:.4;transform:scale(.87)}}}

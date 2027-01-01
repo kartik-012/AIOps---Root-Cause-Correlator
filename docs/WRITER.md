@@ -2,33 +2,30 @@
 
 ## What runs where
 
-| Component | Responsibility |
+| Region | Responsibility |
 | --- | --- |
-| Singapore web service and PostgreSQL | Normal operations, Kafka, incident writes and main sessions |
-| Sydney PostgreSQL | Synchronous application mirror, durable promotion decision and replacement writer |
-| Oregon recovery service and database | Read-only viewer workspace and a separate schema for the issuer |
-| Singapore identity service | SSO and MFA backed by the Oregon identity schema |
+| Singapore | Preferred application, preferred writer, primary sign-in service |
+| Sydney | Synchronous data copy and alternate writer, separate backup issuer schema |
+| Oregon | Second writable application, independent read-only archive, primary issuer schema, metadata witness and second sign-in service |
 
-This is an application-level design for a small synthetic workspace. The primary URL stays the same during a database handover. The Oregon recovery website remains read-only. Neither the website nor Kafka moves to Sydney. A regional web outage can still interrupt writes.
+The two application servers run separate local Kafka brokers and reach the same guarded database pair. Both can process requests. Only one database is selected for writes. The archive never becomes writable.
 
-## Commit and recovery rules
+## How automatic failback works
 
-The primary and replacement writer use separate logins. The old direct application role cannot change guarded data once the cutover is enabled. All supported writes pass through the routed SQLAlchemy session. The application reads the authority row in Sydney before selecting the database for a transaction.
+The new profile uses [Failback](../backend/app/services/failback.py). A normal read checks the generation and epoch on both data stores. A disagreement or failed connection triggers reconciliation. The router locks reachable version rows in Singapore, Sydney and Oregon order. It requires at least two participants, an actual data copy at the highest observed epoch and agreement among all participants reporting that epoch. Oregon stores only an epoch and generation in its witness table.
 
-For changes on the preferred database, the commit hook locks the local generation row and captures all 21 application tables in a single statement. In one Sydney transaction it verifies the expected generation, replaces the previous rows, advances sequence counters and records the new generation. The preferred transaction can commit only after this succeeds. The replacement login cannot modify the mirror before promotion. The mirror role is blocked by table triggers after promotion.
+Before commit, the router checks the original transaction version under lock. Stale changes are rejected. Normally it captures all 21 tables in one statement and installs the snapshot on Sydney with updated sequence positions, then commits witness metadata before the final local commit. A lost response can leave the outcome uncertain. Check audit history and Kafka status before resubmitting. The router does not replay SQL.
 
-A new transaction selects Sydney after two failed preferred connection probes or a confirmed generation mismatch. The same authority row serializes promotion and replication. Once promoted, routing stays in Sydney across restarts. An in-flight old transaction cannot replace the promoted state. No automatic retry of a submitted write occurs. A response lost during commit means the result is unknown. Check the recorded state and audit trail before submitting it again.
+With Singapore unreachable, Sydney and Oregon can process writes together. On reconnection the next transaction locks the participants, copies the latest data to Singapore if necessary and changes the generation before serving it again. Singapore and Oregon can continue when Sydney is offline. Both data stores can continue together without Oregon. A witness ahead of the available data copy, a split version, a lock timeout or an interrupted two-site commit can block progress. Restore the missing participant and investigate conflicting copies before administrative intervention. Never force a promotion or reset the witness.
 
-The authority and replacement writer share a database. Losing Sydney can block writes and primary reads even while Singapore is healthy. An unavailable or invalid authority fails closed. This is a one-way handover, without quorum or transparent failback. PostgreSQL administrative access and direct SQL outside the application are outside this protocol. A database administrator must coordinate migrations, imports, restores and identity mapping changes with the active writer. Do not grant the guarded credentials to other services.
+The split between data commits and metadata commits makes this a small-workspace recovery design. It provides no distributed atomic commit or consensus guarantee. Concurrent changes can return 503. Administrative SQL, database restores and credential misuse are outside the routing protocol. Keep owner access separate, drain writes before maintenance and retain independent backups.
 
 There is a 32 MiB serialized state ceiling per synchronous transfer. Each change transfers the full application state and can consume significant free compute, storage and network allowances. Production-scale use requires a different replication design. The free host can sleep or suspend on quota exhaustion. No guarantee of continuous availability or a recovery time is made.
 
 ## Operating the deployment
 
 - Check the admin-only `GET /api/v1/operations/database` response. The writer is `primary` for Singapore or `secondary` for Sydney. Public readiness returns only the readiness flag.
-- On a handover, reconcile in-flight requests, inspect the Kafka journal and verify recent incident activity. Leave the former primary fenced. Never reset the promotion flag to reconnect it.
-- Re-establish redundancy by taking a verified backup of the active writer, provisioning a fresh pair, draining writes, restoring the authoritative copy and checking all tables. Keep the old pair isolated until the new pair passes readiness, login, data comparison and audited-write validation. Recovery after a promotion requires this manual rebuild.
-- If the authority is unreachable, restore access to Sydney first. Do not disable fencing to force traffic to Singapore. If Sydney is permanently lost, reconcile both the latest backup and the preferred copy before any new cutover.
+- Check connectivity and compare the epoch and generation in writer_guard.position, writer_guard.authority and writer_guard.witness. Restore the latest data site first. Confirm recent audit activity after reconciliation.
 - Protect the Sydney database like production account storage. Unlike the Oregon archive, it holds password hashes, encrypted MFA data, session digests, incident records, audit history, SSO mappings and the Kafka journal.
 
 ## Installation on a fresh pair
@@ -37,9 +34,14 @@ There is a 32 MiB serialized state ceiling per synchronous transfer. Each change
 2. Apply [the preferred guard](../deploy/writer-guard.sql) on the source and [the standby schema](../deploy/writer-standby.sql) on the **empty** secondary. The standby must be separate from the Oregon archive. Drain all legacy writers. Lock all application tables against concurrent writes while enabling the singleton in writer_guard.position. Keep the old application offline for the remainder of cutover.
 3. Use the bootstrap function in [writer.py](../backend/app/services/writer.py) with the preferred routed engine and secondary mirror engine. It rejects an unfenced source and an initialized destination. Compare the complete data and generation before serving traffic.
 4. Set DATABASE_URL to the preferred aiops_routed login, WRITER_URL to the Sydney aiops_app login and MIRROR_URL to the Sydney aiops_mirror login. Require direct verified TLS and channel binding on all three. Leave DATABASE_STANDBY_HOST empty. Disable automatic data seeding. Do not change the read-only archive credentials.
-5. Run `python scripts/verify_writer.py` locally with Docker and backend dependencies installed. It creates disposable databases only. Use `scripts/verify_failover.py` separately for the self-managed physical replication demonstration.
+5. For automatic return, add ordinary login aiops_rejoin in Singapore and aiops_witness in the third project. Apply [primary upgrade](../deploy/writer-upgrade-primary.sql), [secondary upgrade](../deploy/writer-upgrade-secondary.sql) and [witness](../deploy/writer-witness.sql) in their respective databases. Set REJOIN_URL and WITNESS_URL using separate credentials, direct connections, verified TLS and channel binding. Start with both data copies synchronized and the secondary unpromoted. Maintain the upgraded router after activation. The old two-site mode remains available on unupgraded installations.
+6. Run `python scripts/verify_writer.py --failback` against disposable Docker databases. The original command without the flag still verifies the one-way profile. The separate verify_failover.py drill covers self-managed physical replication.
 
 ## Evidence and boundaries
+
+A test client connected to isolated databases in the three live regions. It simulated site loss by withholding individual connections. The first Sydney write took 6.64 seconds and the first write back on Singapore took 6.73 seconds, including client connection time. All six synthetic audit entries were present on both data nodes and all three participants reached epoch 10. These measurements do not describe a physical region failure or guarantee recovery times. Docker also covered stale transactions, single-participant denial and a failure after the peer commit.
+
+### Earlier one-way profile
 
 The live application accepted viewer and admin logins and correctly denied viewer database controls. SSO, MFA, both workspaces, five saved incidents and copilot evidence were checked. Both databases matched across all 21 tables after sign-in tests. Kafka restored and skipped three completed events, then published and handled a fourth synthetic event.
 

@@ -1,6 +1,6 @@
 # Interview identity service
 
-This single-instance Node 24 service provides a separate OIDC sign-in session for pre-provisioned accounts. The registered client is `aiops-workspace`. The client has one redirect URI, the workspace origin followed by `/api/v1/auth/oidc/callback`. Only the openid scope is used. The ID token includes verified authentication methods.
+Each regional Node 24 service provides a separate OIDC sign-in session for pre-provisioned accounts. The original client is `aiops-workspace`. The client has one redirect URI, the workspace origin followed by `/api/v1/auth/oidc/callback`. Only the openid scope is used. The ID token includes verified authentication methods.
 
 Deploy the folder as a separate free Node web service with a trusted TLS proxy, the canonical host and a server-supplied HTTPS forwarding header. Use `npm ci --ignore-scripts --omit=dev`, `node server.mjs` and health path `/healthz`. Render supplies PORT and RENDER_EXTERNAL_URL.
 
@@ -36,3 +36,13 @@ Set RECOVERY_ORIGIN on the primary and issuer to the recovery app's exact HTTPS 
 Use the same Dockerfile.release on a separate free web service. Set RECOVERY_ONLY=true, AUTH_MODE=sso, OIDC_CLIENT_ID=aiops-recovery and OIDC_CLIENT_SECRET to the recovery secret. Use the same OIDC_ISSUER and OIDC_END_SESSION as the primary. Use an independent SECRET_KEY and a verified TLS DATABASE_URL for aiops_recovery after applying the dedicated [grants](../recovery-grants.sql). Set COPILOT_PROVIDER=semantic, REQUIRE_AUTH_FOR_MUTATIONS=true and KAFKA_ENABLED, ALLOW_CHAOS, LEGACY_OPERATOR and SEED_TRAINING_DATA to false. Omit generation credentials. Use /ready as the health check. Set the public origin explicitly outside Render.
 
 Test that the mapped viewer can read an incident and ask for evidence, while admin pages and event production remain denied. Test logout in each client. To retire the recovery service, disable its routing and issuer registration, revoke the recovery database login and remove the recovery link from the primary.
+
+## Second region
+
+Register the alternate writable app with WEST_ORIGIN and WEST_CLIENT_SECRET on each issuer. Use the client ID aiops-west. The three clients must use separate secrets, and each issuer must have its own set. Each service derives its exact callback from the registered HTTPS origin. The alternate issuer also receives WEST_ISSUER=true for the authenticator label.
+
+Run the second issuer with an independent identity_store schema in a different database project, a separate private signing key, cookie key, subject and authenticator enrollment. The demonstration reviewer uses the existing password verifier on both issuers. Rotate both copies together. For a new user or broader directory integration, provision distinct verified mappings and lifecycle controls first.
+
+Each app uses OIDC_BACKUP_ISSUER, OIDC_BACKUP_SECRET, OIDC_BACKUP_SUBJECT and OIDC_VIEWER_SUBJECT. The last two values pin the alternate subject and its original pre-enrolled viewer binding. Backup SSO requires the active viewer account and viewer role. It cannot sign in an administrator. Keep both authenticator entries private. Ending an issuer session affects that one issuer. End each session separately when using both.
+
+Keep REPLICA_MODE=true, the same application signing secret and MFA encryption key, and the same verified writer and archive settings on both writable services. Each runs its own Kafka process with the shared journal enabled. Set WEST_ORIGIN on the archive to the alternate writable app. The archive only checks its public readiness and never forwards user requests.

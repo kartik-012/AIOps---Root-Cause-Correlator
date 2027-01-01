@@ -15,6 +15,10 @@ active_connections: list[WebSocket] = []
 _subscriber_queues: set[asyncio.Queue[dict[str, Any]]] = set()
 
 
+def has_listeners():
+    return bool(active_connections or _subscriber_queues)
+
+
 @asynccontextmanager
 async def subscribe_incident_events(maxsize: int = 100) -> AsyncIterator[asyncio.Queue[dict[str, Any]]]:
     """Register an async queue to receive real-time incident events from broadcast_event()."""

@@ -85,6 +85,17 @@ def stats():
         max(id) AS last_record FROM kafka_records""")[0])
 
 
+def acquire(key):
+    """Serialize duplicate deliveries from two local brokers on the active database."""
+    db = get_session_factory()()
+    try:
+        db.execute(text("SELECT pg_advisory_xact_lock(:record)"), {"record": -int(key)})
+        return db
+    except Exception:
+        db.close()
+        raise
+
+
 def completed(key, topic):
     rows = query("SELECT handled_at FROM kafka_records WHERE id=:key AND topic=:topic", key=key, topic=topic)
     return not rows or rows[0]["handled_at"] is not None

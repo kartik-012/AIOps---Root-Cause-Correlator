@@ -70,6 +70,7 @@ class BaseKafkaConsumer(abc.ABC):
             async for msg in self.consumer:
                 if not self._running:
                     break
+                claim = None
                 try:
                     from app.config import get_settings
                     key = None
@@ -77,6 +78,9 @@ class BaseKafkaConsumer(abc.ABC):
                         from .journal import completed, mark_completed
                         headers = dict(msg.headers or [])
                         key = int(headers["record"])
+                        if get_settings().REPLICA_MODE and not headers.get("restored-handled"):
+                            from .journal import acquire
+                            claim = await asyncio.to_thread(acquire, key)
                         if headers.get("restored-handled") or await asyncio.to_thread(completed, key, msg.topic):
                             self.skipped += 1
                             continue
@@ -86,6 +90,9 @@ class BaseKafkaConsumer(abc.ABC):
                         self.processed += 1
                 except Exception as e:
                     logger.error(f"Error handling message from {msg.topic} in {self.__class__.__name__}: {e}")
+                finally:
+                    if claim is not None:
+                        await asyncio.to_thread(claim.close)
         except Exception as e:
             logger.error(f"Consumer loop error in {self.__class__.__name__}: {e}")
         finally:

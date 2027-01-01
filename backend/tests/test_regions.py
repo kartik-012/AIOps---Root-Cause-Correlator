@@ -1,0 +1,68 @@
+from unittest.mock import Mock
+from starlette.datastructures import QueryParams
+import httpx
+import pytest
+from app import federation as oidc
+from app.config import Settings
+from app.identity import digest, identity
+from app.runtime import validate_release
+
+
+def config(**changes):
+    values = dict(ENVIRONMENT="production", MULTI_USER=True, AUTH_MODE="hybrid",
+                  DEBUG=False, HARDEN_LOGIN=True, REQUIRE_AUTH_FOR_MUTATIONS=True,
+                  SECRET_KEY="s"*48, PUBLIC_ORIGIN="https://app.example",
+                  DATABASE_URL="postgresql://app@db.invalid/db?sslmode=verify-full",
+                  OIDC_ISSUER="https://one.example", OIDC_CLIENT_ID="app",
+                  OIDC_CLIENT_SECRET="c"*48, OIDC_BACKUP_ISSUER="https://two.example",
+                  OIDC_BACKUP_SECRET="d"*48, OIDC_BACKUP_SUBJECT="a"*32,
+                  OIDC_VIEWER_SUBJECT="b"*32)
+    return Settings(_env_file=None, **{**values, **changes})
+
+
+@pytest.mark.parametrize("bad", [
+    {"OIDC_BACKUP_ISSUER": "https://one.example"},
+    {"OIDC_BACKUP_ISSUER": "https://bad.example/path"},
+    {"OIDC_BACKUP_SECRET": "c"*48},
+    {"OIDC_VIEWER_SUBJECT": ""},
+    {"HARDEN_LOGIN": False},
+])
+def test_separate_issuer(bad):
+    validate_release(config())
+    with pytest.raises(RuntimeError):
+        validate_release(config(**bad))
+
+
+def test_discovery_outage_only(monkeypatch):
+    lookup = Mock(side_effect=[httpx.ConnectTimeout("offline"), {"issuer":"https://two.example"}])
+    monkeypatch.setattr(oidc, "metadata", lookup)
+    assert oidc.discover(None,config(),False) == ({"issuer":"https://two.example"},True)
+    assert lookup.call_args.args[1].OIDC_CLIENT_SECRET == "d"*48
+    lookup.reset_mock()
+    lookup.side_effect = ValueError("invalid metadata")
+    with pytest.raises(ValueError):
+        oidc.discover(None,config(),False)
+    assert lookup.call_count == 1
+
+
+def test_issuer_binding_and_subject():
+    settings = config()
+    issuer = oidc.provider(settings,True)
+    assert not oidc.valid_issuer(QueryParams(),issuer,True)
+    assert not oidc.valid_issuer(QueryParams(iss=settings.OIDC_ISSUER),issuer,True)
+    assert not oidc.valid_issuer(QueryParams("iss=x&iss=y"),issuer,True)
+    assert oidc.valid_issuer(QueryParams(iss=issuer.OIDC_ISSUER),issuer,True)
+    assert oidc.mapped_subject(settings,"a"*32,True)=="b"*32
+    with pytest.raises(ValueError):
+        oidc.mapped_subject(settings,"unregistered",True)
+
+
+def test_recovery_session_cannot_be_promoted(monkeypatch):
+    monkeypatch.setattr("app.identity.get_settings", config)
+    db = Mock()
+    row = {"username":"viewer", "role":"viewer", "auth_method":"sso"}
+    db.execute.return_value.mappings.return_value.first.return_value = row
+    key = digest("west-session.test")
+    assert len(key)==64 and identity(db,key)==row
+    row["role"]="admin"
+    assert identity(db,key) is None

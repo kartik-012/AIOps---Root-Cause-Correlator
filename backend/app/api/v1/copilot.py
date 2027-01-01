@@ -73,7 +73,7 @@ async def copilot_status():
 
 @router.post("/copilot/ask")
 async def ask(payload: Question, request: Request, db: DBSession, _operator=Depends(verify_operator_access)):
-    quota.check_or_raise(request.client.host if request.client else "local")
+    await run_in_threadpool(quota.check_or_raise, request.client.host if request.client else "local")
     preview = payload.incident == "INC-4821"
     if slots.locked():
         raise HTTPException(429,"Copilot is busy. Please retry shortly.")

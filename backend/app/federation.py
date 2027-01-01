@@ -109,6 +109,42 @@ PROVIDER_ERRORS = (
 )
 
 
+def provider(settings, backup):
+    if not backup:
+        return settings
+    if not settings.OIDC_BACKUP_ISSUER:
+        raise ValueError("Backup sign-in is disabled")
+    return settings.model_copy(update={"OIDC_ISSUER": settings.OIDC_BACKUP_ISSUER,
+                                      "OIDC_CLIENT_SECRET": settings.OIDC_BACKUP_SECRET})
+
+
+def discover(http, settings, manual):
+    # Only availability errors qualify. Bad metadata or a rejected login never
+    # silently switches trust to the other service.
+    if not manual:
+        try:
+            return metadata(http, settings), False
+        except httpx.HTTPStatusError as error:
+            if error.response.status_code < 500:
+                raise
+        except httpx.TransportError:
+            pass
+    return metadata(http, provider(settings, True)), True
+
+
+def mapped_subject(settings, sub, backup):
+    if not backup:
+        return sub
+    if not hmac.compare_digest(sub, settings.OIDC_BACKUP_SUBJECT):
+        raise ValueError("Unmapped recovery identity")
+    return settings.OIDC_VIEWER_SUBJECT
+
+
+def valid_issuer(params, chosen, required):
+    values = params.getlist("iss")
+    return values == [chosen.OIDC_ISSUER] or (not required and not values)
+
+
 @router.post("/start")
 def start(request: Request, response: Response, db: DBSession):
     settings = get_settings()
@@ -117,10 +153,12 @@ def start(request: Request, response: Response, db: DBSession):
     starts.check_or_raise(request.client.host if request.client else "local")
     try:
         with client() as http:
-            doc = metadata(http, settings)
+            doc, backup = discover(http, settings, request.query_params.get("provider") == "backup")
     except PROVIDER_ERRORS:
         raise HTTPException(503, "Organization sign-in is unavailable.") from None
     state, nonce, verifier = [secrets.token_urlsafe(40) for _ in range(3)]
+    if backup:
+        state = "west." + state
     db.execute(text("DELETE FROM workspace_flows WHERE expires_at<=now()"))
     db.execute(
         text("INSERT INTO workspace_flows VALUES (:d,now()+interval '5 minutes')"),
@@ -195,15 +233,21 @@ def callback(request: Request, db: DBSession):
     db.commit()
     if not used:
         return redirect("/demo?sso=failed")
+    backup = params["state"].startswith("west.")
+    try:
+        chosen = provider(settings, backup)
+    except ValueError:
+        return reject()
     if (
         params.get("error")
         or len(params.getlist("code")) != 1
         or not params["code"]
-        or params.get("iss", settings.OIDC_ISSUER) != settings.OIDC_ISSUER
+        or not valid_issuer(params, chosen, bool(settings.OIDC_BACKUP_ISSUER))
     ):
         return reject()
     try:
-        sub = exchange(settings, params["code"], *binding.split("."))
+        sub = exchange(chosen, params["code"], *binding.split("."))
+        sub = mapped_subject(settings, sub, backup)
     except PROVIDER_ERRORS as error:
         # Log the category only. Exception messages can include authentication data.
         logging.getLogger(__name__).warning("Provider verification failed (%s)", type(error).__name__)
@@ -220,9 +264,10 @@ def callback(request: Request, db: DBSession):
         .mappings()
         .first()
     )
-    if not user or (settings.RECOVERY_ONLY and user["role"] != "viewer"):
+    if (not user or (settings.RECOVERY_ONLY and user["role"] != "viewer")
+            or (backup and (user["role"] != "viewer" or user["username"] != "viewer"))):
         logging.getLogger(__name__).warning("No active workspace identity for SSO")
         return reject()
     response = redirect("/demo#investigate")
-    issue_session(db, request, response, user["username"], user["role"], "sso", user["mfa"])
+    issue_session(db, request, response, user["username"], user["role"], "sso", user["mfa"], backup=backup)
     return response

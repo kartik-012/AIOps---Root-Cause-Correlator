@@ -153,7 +153,7 @@ async def enforce(app, settings, scope, receive, send, legacy):
             return await send({"type": "websocket.close", "code": 1008})
         return await JSONResponse({"detail": detail}, status_code=status)(scope, receive, send)
 
-    if read and (path in {"/health", "/ready", "/demo", "/demo/"} or path.startswith("/assets/")):
+    if read and (path in {"/health", "/ready", "/ready/west", "/demo", "/demo/"} or path.startswith("/assets/")):
         return await app(scope, receive, send)
     if settings.RECOVERY_ONLY and not recovery_allowed(path, method):
         return await deny(403, "Recovery workspace is read-only")

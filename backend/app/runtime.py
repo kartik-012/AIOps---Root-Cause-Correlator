@@ -51,6 +51,18 @@ def validate_release(settings):
         from cryptography.fernet import Fernet
 
         Fernet(settings.MFA_ENCRYPTION_KEY)
+    if settings.WEST_ORIGIN and not re.fullmatch(r"https://[a-z0-9.-]+", settings.WEST_ORIGIN):
+        raise RuntimeError("Invalid secondary workspace")
+    if any((settings.OIDC_BACKUP_ISSUER, settings.OIDC_BACKUP_SECRET,
+            settings.OIDC_BACKUP_SUBJECT, settings.OIDC_VIEWER_SUBJECT)):
+        if (settings.AUTH_MODE == "password" or not (settings.HARDEN_LOGIN or settings.RECOVERY_ONLY)
+                or not re.fullmatch(r"https://[a-z0-9.-]+", settings.OIDC_BACKUP_ISSUER)
+                or settings.OIDC_BACKUP_ISSUER == settings.OIDC_ISSUER.rstrip("/")
+                or len(settings.OIDC_BACKUP_SECRET) < 40
+                or settings.OIDC_BACKUP_SECRET == settings.OIDC_CLIENT_SECRET
+                or not all(re.fullmatch(r"[a-zA-Z0-9_-]{24,128}", value) for value in
+                           (settings.OIDC_BACKUP_SUBJECT, settings.OIDC_VIEWER_SUBJECT))):
+            raise RuntimeError("Backup SSO needs separate credentials and a pinned viewer binding")
     if settings.AUTH_MODE != "password":
         issuer = urlsplit(settings.OIDC_ISSUER)
         if settings.OIDC_END_SESSION:
@@ -218,7 +230,7 @@ class OperatorGate:
                     out["X-Content-Type-Options"] = "nosniff"
                     out["X-Frame-Options"] = "DENY"
                     out["Cross-Origin-Resource-Policy"] = "same-origin"
-                    if (scope["path"] == "/ready" and self.settings.ROUTER_ORIGIN
+                    if (scope["path"] in ("/ready", "/ready/west") and self.settings.ROUTER_ORIGIN
                             and headers.get("origin") == self.settings.ROUTER_ORIGIN):
                         out["Access-Control-Allow-Origin"] = self.settings.ROUTER_ORIGIN
                         out["Vary"] = "Origin"

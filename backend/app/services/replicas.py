@@ -20,6 +20,7 @@ source = uuid.uuid4().hex
 def throttle(client, limit, window, scope):
     key = hashlib.sha256(f"{scope}:{client}".encode()).hexdigest()
     with get_session_factory()() as db:
+        db.execute(text("DELETE FROM workspace_limits WHERE expires_at<now()"))
         hits = db.scalar(
             text("""
           INSERT INTO workspace_limits AS l VALUES (:key,1,now()+make_interval(secs=>:w))
@@ -36,6 +37,7 @@ def throttle(client, limit, window, scope):
 
 def publish(event):
     with get_session_factory()() as db:
+        db.execute(text("DELETE FROM workspace_events WHERE created_at<now()-interval '10 minutes'"))
         # Serialize sequence allocation through commit so a cursor cannot skip a late commit.
         db.execute(text("SELECT pg_advisory_xact_lock(87345821)"))
         db.execute(
@@ -60,11 +62,17 @@ def read_batch(cursor, cleanup=False):
         ).all()
 
 
-async def relay(cursor, deliver):
+async def relay(cursor, deliver, listening=lambda: True):
     tick = 0
     while True:
         try:
-            batch = await asyncio.to_thread(read_batch, cursor, tick % 120 == 0)
+            if not listening():
+                cursor = None
+                await asyncio.sleep(1)
+                continue
+            if cursor is None:
+                cursor = await asyncio.to_thread(read_batch, None)
+            batch = await asyncio.to_thread(read_batch, cursor, tick > 0 and tick % 120 == 0)
             for seq, origin, payload in batch:
                 if origin != source:
                     await deliver(payload)
@@ -78,6 +86,7 @@ async def relay(cursor, deliver):
 
 def save(key, payload, version=None):
     with get_session_factory()() as db:
+        db.execute(text("DELETE FROM workspace_actions WHERE expires_at<now()"))
         values = dict(k=key, p=json.dumps(payload), v=version)
         if version is None:
             db.execute(text("INSERT INTO workspace_actions(id,payload) VALUES(:k,CAST(:p AS jsonb))"), values)

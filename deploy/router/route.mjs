@@ -1,4 +1,5 @@
 export const primary = 'https://aiops-investigation.onrender.com'
+export const west = 'https://aiops-operations-west.onrender.com'
 export const archive = 'https://aiops-recovery-room.onrender.com'
 
 // Never use a query string, fragment or response body as a destination.
@@ -13,7 +14,13 @@ export async function choose(probe, pause, signal) {
   await pause(2000)
   if (signal.aborted) return null
   if (await check(primary, 55000)) return primary
-  if (signal.aborted || !(await recovery)) return null
+  if (signal.aborted) return null
+  const available = await recovery
+  if (signal.aborted) return null
   if (await check(primary, 5000)) return primary
-  return signal.aborted ? null : archive
+  for (let i = 0; i < 11 && !signal.aborted; i++) {
+    if (await check(west, 10000)) return signal.aborted ? null : west
+    if (i < 10) await pause(3000)
+  }
+  return signal.aborted || !available ? null : archive
 }

@@ -61,6 +61,11 @@ class Settings(BaseSettings):
     AUTH_MODE: Literal["password", "hybrid", "sso"] = "password"
     OIDC_END_SESSION: str = ''
     OIDC_ISSUER: str = ""
+    OIDC_BACKUP_ISSUER: str = ""
+    OIDC_BACKUP_SECRET: str = ""
+    OIDC_BACKUP_SUBJECT: str = ""
+    OIDC_VIEWER_SUBJECT: str = ""
+    WEST_ORIGIN: str = ""
     OIDC_CLIENT_ID: str = ""
     OIDC_CLIENT_SECRET: str = ""
     OIDC_MFA_ACR: str = ""

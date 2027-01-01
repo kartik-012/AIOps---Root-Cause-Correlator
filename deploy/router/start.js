@@ -1,14 +1,14 @@
-import { choose, primary } from './route.mjs'
+import { choose, primary, west, archive } from './route.mjs'
 const title = document.querySelector('h1')
 const retry = document.querySelector('button')
 const info = document.querySelector('#info')
 const controller = new AbortController()
 window.addEventListener('pagehide', () => controller.abort())
 async function probe(origin, timeout, stop) {
-  const badge = document.querySelector(origin === primary ? '#main' : '#backup')
+  const badge = document.querySelector(origin === primary ? '#main' : origin === west ? '#west' : '#backup')
   badge.textContent = 'Checking…'
   try {
-    const r = await fetch(origin + '/ready', {
+    const r = await fetch(origin === west ? archive + '/ready/west' : origin + '/ready', {
       cache:'no-store', credentials:'omit', redirect:'error', referrerPolicy:'no-referrer',
       signal:AbortSignal.any([stop, AbortSignal.timeout(timeout)]),
     })
@@ -23,10 +23,10 @@ async function probe(origin, timeout, stop) {
 retry.onclick = () => location.reload()
 const target = await choose(probe, ms => new Promise(resolve => setTimeout(resolve, ms)), controller.signal)
 if (target && !controller.signal.aborted) {
-  title.textContent = target === primary ? 'Opening Singapore…' : 'Opening recovery…'
+  title.textContent = target === primary ? 'Opening Singapore…' : target === west ? 'Opening Oregon…' : 'Opening recovery…'
   location.replace(target + '/demo#investigate')
 } else {
   title.textContent = 'No ready workspace found'
-  info.textContent = 'Check your connection and try again. You can also open either workspace directly.'
+  info.textContent = 'Check your connection and try again. You can also open any workspace directly.'
   retry.hidden = false
 }

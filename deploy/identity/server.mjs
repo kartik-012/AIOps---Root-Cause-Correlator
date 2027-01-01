@@ -72,6 +72,7 @@ const provider = new Provider(issuer, {
 provider.proxy = true
 const protocol = provider.callback()
 const form = readFileSync(new URL('signin.html', import.meta.url), 'utf8')
+  .replace('Authenticator code<input', process.env.WEST_ISSUER === 'true' ? 'AIOps West authenticator code<input' : 'Authenticator code<input')
 const derive = promisify(scrypt)
 let checking = false
 

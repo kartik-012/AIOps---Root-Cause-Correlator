@@ -48,8 +48,9 @@ async def lifespan(app: FastAPI):
             except Exception:
                 import logging
                 logging.getLogger(__name__).warning("Encoder unavailable. Exact evidence lookup remains available.")
-        if settings.KAFKA_JOURNAL and not (settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED and not settings.REPLICA_MODE):
-            raise RuntimeError("Kafka history requires a single embedded broker")
+        if settings.KAFKA_JOURNAL and not (settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED and (
+                not settings.REPLICA_MODE or settings.WITNESS_URL)):
+            raise RuntimeError("Replicated broker history requires guarded database routing")
         if settings.KAFKA_ENABLED and settings.KAFKA_EMBEDDED:
             from app.kafka.embedded import broker
             app.state.broker = await stack.enter_async_context(broker())
@@ -164,7 +165,7 @@ async def services_lifespan(app: FastAPI):
         import asyncio
         from app.services.replicas import read_batch, relay
         cursor=await asyncio.to_thread(read_batch,None)
-        relay_task=asyncio.create_task(relay(cursor,ws.deliver))
+        relay_task=asyncio.create_task(relay(cursor,ws.deliver,ws.has_listeners))
     try:
         yield
     finally:
@@ -310,6 +311,22 @@ def prometheus_metrics():
     """Prometheus scraping endpoint exposing custom SRE metrics."""
     from app.metrics import get_metrics_response
     return get_metrics_response()
+
+
+@app.get("/ready/west", include_in_schema=False)
+def western_readiness():
+    # The static entry site's CSP allows only the original two endpoints.
+    # Use a fixed server-side destination, never caller-controlled URLs or headers.
+    import httpx
+    ready = False
+    if settings.RECOVERY_ONLY and settings.WEST_ORIGIN:
+        try:
+            peer = httpx.get(settings.WEST_ORIGIN + "/ready", timeout=6,
+                             follow_redirects=False, trust_env=False)
+            ready = peer.status_code == 200 and peer.json().get("ready") is True
+        except (httpx.HTTPError, ValueError, AttributeError):
+            pass
+    return JSONResponse({"ready": ready}, status_code=200 if ready else 503)
 
 
 @app.get("/ready", tags=["Health"])

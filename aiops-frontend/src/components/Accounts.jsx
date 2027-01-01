@@ -11,7 +11,7 @@ import {
 } from 'lucide-react'
 import { API_BASE } from '../hooks/useApi'
 import './accounts.css'
-import { primary, destination, health } from './continuity'
+import { primary, isWriter, destination, health } from './continuity'
 
 const Identity = createContext(null)
 export function useMember() {
@@ -28,7 +28,7 @@ const descriptions = {
 async function auth(path, method = 'GET', values) {
   const r = await fetch(API_BASE + '/auth/' + path, {
     method,
-    ...(path === 'session' && location.origin === primary ? { signal: AbortSignal.timeout(12000) } : {}),
+    ...(path === 'session' && isWriter(location.origin) ? { signal: AbortSignal.timeout(12000) } : {}),
     cache: 'no-store',
     credentials: 'same-origin',
     headers: values ? { 'Content-Type': 'application/json' } : {},
@@ -83,13 +83,13 @@ function Constellation() {
   )
 }
 
-function Login({ done, mode = 'password', recovery }) {
+function Login({ done, mode = 'password', recovery, backup }) {
   const [challenge, ask] = useState(false)
-  async function organization() {
+  async function organization(manual = false) {
     wait(true)
     fail('')
     try {
-      const { url } = await auth('oidc/start', 'POST', {})
+      const { url } = await auth(manual === true ? 'oidc/start?provider=backup' : 'oidc/start', 'POST', {})
       location.assign(url)
     } catch (err) {
       fail(err.message)
@@ -152,6 +152,11 @@ function Login({ done, mode = 'password', recovery }) {
             </button>
           )}
           {mode === 'hybrid' && <small>Or use your workspace password</small>}
+          {backup && (
+            <button type="button" disabled={busy} onClick={() => organization(true)}>
+              Backup sign-in · West authenticator
+            </button>
+          )}
           {mode !== 'sso' && (
             <>
               <label>
@@ -237,13 +242,13 @@ export function SessionBoundary({ children }) {
       try {
         const next = await auth('session')
         configured = next.recovery_origin
-        if (location.origin === primary && !(await health())) throw Error('Not ready')
+        if (isWriter(location.origin) && !(await health())) throw Error('Not ready')
         failures = 0
         clearTimeout(retry)
         if (active) set(next)
       } catch {
         if (!active) return
-        if (location.origin === primary && navigator.onLine) {
+        if (isWriter(location.origin) && navigator.onLine) {
           const target = destination(location.origin, configured, ++failures, true)
           if (target) {
             location.replace(target)
@@ -299,7 +304,7 @@ export function SessionBoundary({ children }) {
     if (!user && location.search.includes('mode=mobile-admin'))
       history.replaceState({}, '', location.pathname)
   }
-  if (!state.user) return <Login done={done} mode={state.mode} recovery={state.recovery} />
+  if (!state.user) return <Login done={done} mode={state.mode} recovery={state.recovery} backup={state.backup_sso} />
   return (
     <Identity.Provider
       key={state.user.username + state.user.role}

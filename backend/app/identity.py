@@ -34,7 +34,10 @@ def cookie_name(settings):
 
 
 def digest(raw):
-    return sha256(raw.encode()).hexdigest()
+    value = sha256(raw.encode()).hexdigest()
+    # Mark backup sessions in the stored digest, so a role change or disabling
+    # the alternate provider cannot elevate a viewer session.
+    return "w:" + value[2:] if raw.startswith("west-session.") else value
 
 
 def audit(db, actor, action, subject="", outcome="ok"):
@@ -69,6 +72,9 @@ def identity(db, key):
         .mappings()
         .first()
     )
+    if row and key.startswith("w:") and (not settings.OIDC_BACKUP_ISSUER or row["role"] != "viewer"
+            or row["username"] != "viewer" or row["auth_method"] != "sso"):
+        return None
     return dict(row) if row else None
 
 
@@ -162,6 +168,7 @@ def session_info(request: Request):
         "snapshot_at": captured,
         "recovery": settings.RECOVERY_ONLY,
         "recovery_origin": settings.RECOVERY_ORIGIN,
+        "backup_sso": bool(settings.OIDC_BACKUP_ISSUER),
     }
 
 
@@ -214,11 +221,11 @@ def login(body: Credentials, request: Request, response: Response, db: DBSession
     )
 
 
-def issue_session(db, request, response, username, role, method, mfa):
+def issue_session(db, request, response, username, role, method, mfa, *, backup=False):
     settings = get_settings()
     duration = (900 if settings.RECOVERY_ONLY else
                 3600 if settings.HARDEN_LOGIN and role == "admin" else SESSION_SECONDS)
-    token = secrets.token_urlsafe(32)
+    token = ("west-session." if backup else "") + secrets.token_urlsafe(32)
     cookie = cookie_name(settings)
     old = request.cookies.get(cookie, "")
     db.execute(
@@ -275,7 +282,10 @@ def sign_out(response, db, request, all_sessions=False, event=None):
 @router.post("/logout")
 def logout(request: Request, response: Response, db: DBSession):
     result = sign_out(response, db, request)
-    end = get_settings().OIDC_END_SESSION
+    settings = get_settings()
+    end = settings.OIDC_END_SESSION
+    if request.cookies.get(cookie_name(settings), "").startswith("west-session.") and settings.OIDC_BACKUP_ISSUER:
+        end = settings.OIDC_BACKUP_ISSUER + "/session/end"
     if request.state.user.get("auth_method") == "sso" and end:
         result["end_session"] = end
     return result

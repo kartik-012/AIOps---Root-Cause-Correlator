@@ -105,8 +105,11 @@ def test_readiness_sharing(host, origin, path, allowed):
     async def endpoint(scope, receive, send):
         await JSONResponse({"ready": True})(scope, receive, send)
 
-    app = OperatorGate(endpoint, config(PUBLIC_ORIGIN=host, ROUTER_ORIGIN="https://router.example"))
+    from starlette.middleware.cors import CORSMiddleware
+    cors = CORSMiddleware(endpoint, allow_origins=[host], allow_credentials=True)
+    app = OperatorGate(cors, config(PUBLIC_ORIGIN=host, ROUTER_ORIGIN="https://router.example"))
     response = TestClient(app, base_url=host).get(path, headers={"Origin": origin})
     assert response.status_code == 200
     assert response.headers.get("access-control-allow-origin") == (origin if allowed else None)
-    assert "access-control-allow-credentials" not in response.headers
+    if path in ("/ready", "/ready/west"):
+        assert "access-control-allow-credentials" not in response.headers

@@ -242,6 +242,10 @@ class OperatorGate:
                             "https://aiops-recovery-room.onrender.com",
                         }
                     )
+                    if scope["path"] in ("/ready", "/ready/west") and origin != self.settings.PUBLIC_ORIGIN:
+                        # The inner CORS middleware adds this even for unlisted origins.
+                        if "Access-Control-Allow-Credentials" in out:
+                            del out["Access-Control-Allow-Credentials"]
                     if router or samples:
                         out["Access-Control-Allow-Origin"] = origin
                         out["Vary"] = "Origin"

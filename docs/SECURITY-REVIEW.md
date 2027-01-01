@@ -6,7 +6,7 @@ The deployment uses synthetic incidents. This evidence covers defensive configur
 
 | Area | Observed result |
 | --- | --- |
-| Browser security headers | [Hosted and local results](http-review.json) show all six hostnames passed 12 of 12 HTTP Observatory tests after remediation. The three app roots initially scored B+. Explicit deny-by-default policies on JSON and denial responses raised all three to A+ while maintaining 401 or 403 responses. |
+| Browser security headers | [Hosted and local results](http-review.json) show all six Render hostnames passed 12 of 12 HTTP Observatory tests after remediation. The three app roots initially scored B+. Explicit deny-by-default policies on JSON and denial responses raised all three to A+ while maintaining 401 or 403 responses. |
 | Application image | [Trivy report](image-review.json) on the locally built release. No findings for recognized packages or secrets. Remote image identity, native executables, model weights and the issuer image are outside that scan. |
 | JavaScript dependencies | npm audit found no known advisories for the frontend and identity service. |
 | Account permissions | Live viewer blocked from administrative writer status. Admin received status. Logout removed incident access. All three clients authenticated the viewer through both issuers with MFA. The alternate mapping is limited to the pre-enrolled viewer. |
@@ -18,6 +18,14 @@ The deployment uses synthetic incidents. This evidence covers defensive configur
 The hosted HTTP assessments were run against [entry](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com), [Singapore](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-investigation.onrender.com), [Oregon](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-operations-west.onrender.com), [archive](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-recovery-room.onrender.com), [primary identity](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-review-identity.onrender.com) and [alternate identity](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-review-west.onrender.com). The hosted scanner assessed HTTP configuration. It did not receive credentials. The additional local checks covered the sign-in pages, issuer metadata and protected roots.
 
 The signed-in tests used synthetic records and dedicated reviewer accounts. They verified MFA, SSO session reuse across three exact callback origins, denied administrator access, incident reads, the logout destination and denial after logout. The original issuer test also verified four copilot questions on all three services. Unavailability was simulated at the routing client. No live instance was deliberately shut down. No source code or penetration assessment by an independent human has been performed.
+
+## Independent entry and public exercise scope
+
+The [independent entry](https://kartik-012.github.io/AIOps---Root-Cause-Correlator/) received **B, 75 points, 10 of 12** in the local Mozilla HTTP Observatory check of this exact project path. Its response lacked X-Content-Type-Options and X-Frame-Options. The static HTML sets a content policy and suppresses referrers. The React application renders only in a top-level window. These measures leave the two response-header findings open. Before adding sensitive functionality, move this page behind a service that can enforce frame-ancestors and nosniff in HTTP responses.
+
+The entry may read a single public readiness boolean at the three application hosts. Cross-origin readiness requests omit credentials, and the server strips the credentials permission from external readiness responses. A first live check found that middleware had included this header. The corrected release passed all three live checks. Browser origin permission covers the entire GitHub user origin, so only the public readiness endpoint is shared with it. No application session, data export or authorization callback is hosted on Pages.
+
+The automated browser cache test covers only the explicit list of bundled files and verifies that other caches survive activation. The live comparison matched all 30 public assets. There was no induced live provider shutdown. Initial checks while services woke up included HTTP 502 and 503. The published HTTP grades reflect the successful warm checks. See [recovery scope and reproduction](MULTICLOUD.md).
 
 ## Items for independent review
 

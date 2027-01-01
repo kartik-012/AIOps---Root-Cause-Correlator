@@ -1,11 +1,11 @@
 {
-  "scope": "Hosted Mozilla HTTP Observatory on six public hostnames. Local MDN HTTP Observatory 1.7.2 on the listed paths. Header configuration only. No human penetration test or certification.",
+  "scope": "Hosted Mozilla HTTP Observatory on six public hostnames. Local MDN HTTP Observatory 1.7.2 on the listed paths. Successful checks after warm-up. Initial requests to sleeping services included 502 and 503 responses. Header configuration only. No human penetration test or certification.",
   "hosted": [
     {
-      "id": 143775284,
+      "id": 143815887,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T04:18:12.879Z",
+      "scanned_at": "2027-01-01T11:15:26.075Z",
       "error": null,
       "grade": "A+",
       "score": 120,
@@ -15,10 +15,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143775848,
+      "id": 143815949,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-investigation.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T04:25:48.754Z",
+      "scanned_at": "2027-01-01T11:15:45.858Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -28,10 +28,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143775796,
+      "id": 143815993,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-operations-west.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T04:25:02.585Z",
+      "scanned_at": "2027-01-01T11:16:07.921Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -41,10 +41,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143775803,
+      "id": 143815960,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-recovery-room.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T04:25:06.841Z",
+      "scanned_at": "2027-01-01T11:15:50.434Z",
       "error": null,
       "grade": "A+",
       "score": 140,
@@ -54,10 +54,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143775437,
+      "id": 143815969,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-review-identity.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T04:19:43.075Z",
+      "scanned_at": "2027-01-01T11:15:54.542Z",
       "error": null,
       "grade": "A+",
       "score": 130,
@@ -67,10 +67,10 @@
       "tests_quantity": 12
     },
     {
-      "id": 143775442,
+      "id": 143815979,
       "details_url": "https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-review-west.onrender.com",
       "algorithm_version": 6,
-      "scanned_at": "2027-01-01T04:19:48.500Z",
+      "scanned_at": "2027-01-01T11:15:59.279Z",
       "error": null,
       "grade": "A+",
       "score": 130,
@@ -291,6 +291,25 @@
         "x-content-type-options": "x-content-type-options-nosniff",
         "x-frame-options": "x-frame-options-implemented-via-csp",
         "cross-origin-resource-policy": "corp-implemented-with-same-origin"
+      }
+    },
+    "https://kartik-012.github.io/AIOps---Root-Cause-Correlator/": {
+      "grade": "B",
+      "score": 75,
+      "status": 200,
+      "tests": {
+        "content-security-policy": "csp-implemented-with-unsafe-inline-in-style-src-only",
+        "cookies": "cookies-not-found",
+        "cross-origin-embedder-policy": "coep-not-implemented",
+        "cross-origin-opener-policy": "coop-not-implemented",
+        "cross-origin-resource-sharing": "cross-origin-resource-sharing-not-implemented",
+        "redirection": "redirection-to-https",
+        "referrer-policy": "referrer-policy-private",
+        "strict-transport-security": "hsts-implemented-max-age-at-least-six-months",
+        "subresource-integrity": "sri-not-implemented-but-all-scripts-loaded-from-secure-origin",
+        "x-content-type-options": "x-content-type-options-not-implemented",
+        "x-frame-options": "x-frame-options-not-implemented",
+        "cross-origin-resource-policy": "corp-not-implemented"
       }
     }
   }

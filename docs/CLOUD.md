@@ -1,6 +1,6 @@
 # Cloud deployment and recovery evidence
 
-[Open with automatic recovery](https://aiops-entry.onrender.com/) · [Open the investigation console](https://aiops-investigation.onrender.com/demo#investigate) · [Deployment commit](https://github.com/kartik-012/AIOps---Root-Cause-Correlator/commit/11836e1ae19e27fff6493c9e29d4c2cdf29c7f22)
+[Independent entry](https://kartik-012.github.io/AIOps---Root-Cause-Correlator/) · [Recovery guide](MULTICLOUD.md) · [Render entry](https://aiops-entry.onrender.com/) · [Open the investigation console](https://aiops-investigation.onrender.com/demo#investigate) · [Deployment commit](https://github.com/kartik-012/AIOps---Root-Cause-Correlator/commit/27cce5b04a60120b8712a7192195750e41686f1c)
 
 ## Live configuration
 
@@ -14,7 +14,7 @@ Singapore and [Oregon](https://aiops-operations-west.onrender.com/demo#investiga
 
 ## Live verification
 
-The [application release](https://github.com/kartik-012/AIOps---Root-Cause-Correlator/commit/11836e1ae19e27fff6493c9e29d4c2cdf29c7f22) is active on both writable servers. The archive uses the same access-control fix from fffe880b. The entry and identity services use 6fde0b01. The writable app and primary sign-in service run in Singapore with alternate services in Oregon. The archive is a third application. All web services added here use the free plan.
+The [application release](https://github.com/kartik-012/AIOps---Root-Cause-Correlator/commit/27cce5b04a60120b8712a7192195750e41686f1c) is active on both writable servers. The archive runs that same version. The Render entry uses e5806f5 and the identity services use 6fde0b01. The writable app and primary sign-in service run in Singapore with alternate services in Oregon. The archive is a third application. All web services added here use the free plan.
 
 A live routing check selected Singapore, Oregon and then the archive when the test client simulated individual endpoint outages. Both issuers signed the mapped viewer into all three workspaces. Both writable services accepted local viewer and administrator logins and denied database administration to the viewer. Oregon published synthetic telemetry record 5. Singapore reported five retained and handled events and zero pending. A comparison after logout found matching data in all 21 application tables. The writer also passed a Docker test for a concurrent write during connection checkout. The guard rejects stale writes after user SQL starts.
 
@@ -22,7 +22,7 @@ The Oregon path has higher latency because the writer and mirror are in Asia. Th
 
 ## Automatic recovery
 
-Bookmark [the entry page](https://aiops-entry.onrender.com/). It gives Singapore a chance to wake, then checks the writable Oregon service via the archive's fixed /ready/west endpoint. The entry site permits browser connections only to Singapore and the archive. The proxy sends no browser credentials or request parameters to Oregon. If both writers fail readiness checks the router can still offer the archive. A visible online tab on either app returns to the entry site after two failed checks. Keep [direct Oregon access](https://aiops-operations-west.onrender.com/demo#investigate) available in case the router or the archive probe is offline. Each origin uses separate cookies. A site switch requires sign-in again.
+Bookmark [the entry page](https://aiops-entry.onrender.com/). It gives Singapore a chance to wake, then checks the writable Oregon service via the archive's fixed /ready/west endpoint. The entry site permits browser connections only to Singapore and the archive. The proxy sends no browser credentials or request parameters to Oregon. If both writers fail readiness checks the router can still offer the archive. A visible online tab on either writable app transfers to the independent GitHub entry after two failed checks. If no live service is ready, the browser can open the [sample workspace](https://kartik-012.github.io/AIOps---Root-Cause-Correlator/#investigate). Keep [direct Oregon access](https://aiops-operations-west.onrender.com/demo#investigate) available in case the router or the archive probe is offline. Each origin uses separate cookies. A site switch requires sign-in again.
 
 The [read-only archive](https://aiops-recovery-room.onrender.com/demo#investigate) requires viewer SSO. Read the snapshot time before using the incident data. The local evidence model works independently of Qwen. Reopen the entry page to return to Singapore. Confirm the result of any outstanding change before retrying it. No writes are replayed, forwarded or promoted. Unsubmitted edits can be lost on a redirect.
 
@@ -30,7 +30,7 @@ Each writable app publishes an atomic PostgreSQL snapshot on startup and after s
 
 The Singapore issuer uses a dedicated Oregon schema. The independent Oregon issuer uses a Sydney schema and its own signing key, subject and authenticator. Both issuers support the existing viewer. Choose **Backup sign-in** for the second factor enrolled under AIOps West. A discovery timeout or server error also selects this path automatically. If an issuer fails mid-login, restart sign-in. An invalid token, missing MFA or rejected login does not trigger fallback. Password access remains available on either writable site.
 
-The same Render workspace supplies all web services and the entry site. The [free quota](https://render.com/docs/free) is shared. Provider outages, quota exhaustion, network partitions, service wake times and common software failures can still cause an outage. The hosted generator remains a single service with local evidence retrieval available without it. This deployment has no availability SLA.
+The same Render workspace supplies the live backend services and the original router. GitHub serves the independent entry and sample incidents. The [free quota](https://render.com/docs/free) is shared. Provider outages, quota exhaustion, network partitions, service wake times and common software failures can still cause an outage. The hosted generator remains a single service with local evidence retrieval available without it. This deployment has no availability SLA.
 
 ### Deployment and checks
 
@@ -60,7 +60,7 @@ docker run --rm -v "$PWD/scripts:/checks:ro" -e PYTHONPATH=/app aiops-interview:
 
 The deployment uses synthetic incidents. Fault injection stays off on the public instance.
 
-[Render Free](https://render.com/docs/free) sleeps after 15 idle minutes and can take about a minute to wake. Free resources share workspace quotas. Keep both accounts on their free plans with no payment method. Avoid scheduled keep-alive traffic. Use [Neon's quota page](https://neon.com/pricing) before increasing traffic. Running all four services continuously would exhaust the allowance. Each has one instance. Plan public demonstrations accordingly.
+[Render Free](https://render.com/docs/free) sleeps after 15 idle minutes and can take about a minute to wake. Free resources share workspace quotas. Keep both accounts on their free plans with no payment method. Avoid scheduled keep-alive traffic. Use [Neon's quota page](https://neon.com/pricing) before increasing traffic. Running all web services continuously would exhaust the allowance. Each has one instance. Plan public demonstrations accordingly.
 
 ## Persistence and inference setup
 
@@ -94,11 +94,11 @@ For a self-managed pair set `DATABASE_STANDBY_HOST` to the second DNS hostname o
 
 ## Security review
 
-[Mozilla's hosted HTTP Observatory](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com) reported A+ with 12/12 checks on the entry page. The locally run Observatory CLI also checked the three /demo pages and both issuer discovery URLs. See [the results and scope](http-review.json). The checks cover HTTP configuration. No human assessor or penetration test was engaged. See [the security assessment brief](SECURITY-REVIEW.md) for scope and limitations.
+[Mozilla's hosted HTTP Observatory](https://developer.mozilla.org/en-US/observatory/analyze?host=aiops-entry.onrender.com) reported A+ with 12/12 checks on the entry page. The locally run Observatory CLI also checked the three /demo pages and both issuer discovery URLs. The separate GitHub Pages site scored B with 10/12 checks. See [the results and scope](http-review.json). The checks cover HTTP configuration. No human assessor or penetration test was engaged. See [the security assessment brief](SECURITY-REVIEW.md) for scope and limitations.
 
 The primary uses `HARDEN_LOGIN=true`. Eight denied sign-in or MFA checks in the last five minutes pause password access for the account, including across restarts. Excessive attempts can temporarily lock out a legitimate user. Newly issued admin sessions last one hour and recovery sessions last 15 minutes. The hardened OIDC client requires issuer-hosted endpoints. The request body limit for sign-in and copilot requests is 8 KiB. The issuer uses separate confidential clients and exact callback origins.
 
-258 backend, 14 frontend and seven routing tests passed. The release, Keycloak, role, migration, MFA and replica checks passed in isolation. Nine Kubernetes resources passed offline validation. The new free-profile check validated setup and authentication with a 512 MiB runtime memory limit. These are functional checks, separate from the earlier single-instance load report.
+266 backend, 14 frontend, seven router and five offline workspace tests passed. The release, Keycloak, role, migration, MFA and replica checks passed in isolation. Nine Kubernetes resources passed offline validation. The new free-profile check validated setup and authentication with a 512 MiB runtime memory limit. These are functional checks, separate from the earlier single-instance load report.
 
 The previous Debian image had 53 high-severity package findings across 16 advisories. The new runtime copies application libraries into a digest-pinned Wolfi base with Python 3.12. The earlier OS packages stay outside the runtime. The final local scan and original advisory IDs are in [the comparison report](image-review.json). The scan covers recognized OS packages, Python dependencies and secrets. It does not attest the remote image, the embedded native binary, the model or the identity host. The issuer's npm audit returned zero known findings. Review dependencies again before using real data.
 

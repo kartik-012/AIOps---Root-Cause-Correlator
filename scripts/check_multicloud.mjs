@@ -1,0 +1,52 @@
+// Read-only check. Simulate provider loss in this process, without disabling deployed services.
+import { readdir, readFile } from 'node:fs/promises'
+import { createHash } from 'node:crypto'
+import assert from 'node:assert/strict'
+import { choose, sites, target } from '../aiops-frontend/continuity/routes.mjs'
+import { entry } from '../aiops-frontend/src/components/continuity.js'
+const dir=new URL('../aiops-frontend/continuity/dist/', import.meta.url)
+const origin=new URL(entry).origin
+const get=(url,headers={})=>fetch(url,{headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(90000)})
+const sha=b=>createHash('sha256').update(b).digest('hex')
+const files=['index.html','offline.js',...(await readdir(new URL('assets/',dir))).map(n=>'assets/'+n)]
+for(let i=0;i<files.length;i+=4){
+  await Promise.all(files.slice(i,i+4).map(async n=>{
+    const r=await get(entry+'/'+n)
+    assert.equal(r.status,200,n)
+    assert.equal(sha(Buffer.from(await r.arrayBuffer())),sha(await readFile(new URL(n,dir))),n)
+  }))
+}
+assert.equal(sha(Buffer.from(await (await get(entry+'/')).arrayBuffer())),sha(await readFile(new URL('index.html',dir))))
+console.log(files.length,'public files match the local release')
+if(!process.argv.includes('--assets-only')){
+  const status=new Map()
+  for(const [label,site] of sites){
+    const r=await get(site+'/ready',{Origin:origin})
+    assert.equal(r.status,200,label)
+    assert.equal(r.headers.get('access-control-allow-origin'),origin,label)
+    assert.equal(r.headers.get('access-control-allow-credentials'),null,label)
+    assert.deepEqual(await r.json(),{ready:true})
+    const session=await get(site+'/api/v1/auth/session')
+    assert.equal(session.status,200)
+    const user=await session.json()
+    assert.equal(user.user,null)
+    assert.equal(user.recovery,site===sites[2][1])
+    const restricted=await get(site+'/api/v1/incidents')
+    assert.ok([401,403].includes(restricted.status),label+' anonymous access')
+    assert.equal(restricted.headers.get('access-control-allow-origin'),null)
+    console.log(label,'ready, anonymous access denied',restricted.status)
+    status.set(site,true)
+  }
+  for(const expected of [0,1,2,null]){
+    const result=await choose(async url=>status.get(url),new AbortController().signal)
+    assert.equal(result,expected)
+    console.log('Selected',result===null?entry+'/#investigate':target(result))
+    if(result!==null) status.set(sites[result][1],false)
+  }
+  const router='https://aiops-entry.onrender.com/'
+  for(const file of ['index.html','start.js']){
+    const deployed=await get(router+file)
+    assert.equal(deployed.status,200)
+    assert.ok((await deployed.text()).includes(entry+'/#investigate'))
+  }
+}

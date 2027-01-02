@@ -22,8 +22,41 @@ class Event(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     version: int = Field(ge=0)
     kind: Literal["claim", "assign", "note", "monitor", "resolve", "reopen"]
+    simulation: Literal["propose", "approve", "reject", "run", "verify", "rollback"] | None = None
     owner: str | None = Field(default=None, max_length=48)
     note: str = Field(default="", max_length=1000)
+
+
+# Keep the append-only activity schema compatible with existing recovery sites.
+# This namespace is reserved for the server. No runtime action is invoked.
+PREFIX = "[Studio drill v1] "
+STEPS = {
+    "propose": {"ready", "reject", "rollback"},
+    "approve": {"propose"},
+    "reject": {"propose"},
+    "run": {"approve"},
+    "verify": {"run"},
+    "rollback": {"approve", "run", "verify"},
+}
+
+
+def drill_state(db, incident_id):
+    row = db.execute(text("""
+        SELECT actor,note,version FROM incident_activity
+        WHERE incident_id=:id AND kind='note' AND note LIKE :pattern
+        ORDER BY version DESC LIMIT 1"""), {"id": incident_id, "pattern": PREFIX + "%"}).mappings().first()
+    if not row:
+        return {"step": "ready"}
+    return {"step": row["note"][len(PREFIX):].split(" ", 1)[0],
+            "actor": row["actor"], "version": row["version"]}
+
+
+def drill_note(state, step, actor):
+    if state["step"] not in STEPS[step]:
+        raise HTTPException(409, "Review the latest simulation step.")
+    if step in {"approve", "reject"} and state["actor"] == actor:
+        raise HTTPException(403, "Another responder must review this proposal.")
+    return PREFIX + step + " · RB-07 · isolate candidate traffic in simulation only"
 
 
 def state_for(row, latest):
@@ -78,7 +111,8 @@ def team(db, row, user):
     if user["role"] != "viewer":
         members = db.scalars(text("""SELECT username FROM workspace_users
             WHERE active AND role IN ('admin','operator') ORDER BY username""")).all()
-    return {**state_for(row, events[0] if events else None), "members": members, "events": events}
+    return {**state_for(row, events[0] if events else None), "members": members, "events": events,
+            "drill": drill_state(db, row.id)}
 
 
 @router.get("/{incident_id}")
@@ -118,6 +152,16 @@ def update_incident(incident_id: UUID, event: Event, request: Request, db: DBSes
         .mappings()
         .first()
     )
+    if event.note.startswith(PREFIX):
+        raise HTTPException(422, "Reserved simulation prefix.")
+    if event.simulation:
+        if event.kind != "note" or event.note or event.owner:
+            raise HTTPException(422, "Simulation events must be separate from team changes.")
+        if role not in {"operator", "admin"}:
+            raise HTTPException(403, "Operator access required")
+        if event.version != (latest["version"] if latest else 0):
+            raise HTTPException(409, "Review the latest activity first.")
+        event.note = drill_note(drill_state(db, incident_id), event.simulation, actor)
     owner, phase = transition(state_for(row, latest), event, actor, role)
     if event.kind == "assign" and not db.scalar(
         text("""SELECT 1 FROM workspace_users

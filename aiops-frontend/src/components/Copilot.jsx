@@ -184,6 +184,7 @@ export function Copilot({ detail, investigation, preview = false, jump, offline 
               <div key={last}>
                 <small>
                   {message}{' '}
+                  {shown.encoder_unavailable && 'Encoder offline. Using evidence lookup. '}
                   {shown.fallback === 'generator_busy' ? 'Generator busy. ' :
                     shown.fallback === 'exact_required' ? 'Quoting the original record. ' :
                     shown.fallback === 'generator_cooling' ? 'Generator reconnecting. ' :

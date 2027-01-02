@@ -25,6 +25,8 @@ import {
 import { AccountButton, useMember } from '../components/Accounts'
 import { Copilot } from '../components/Copilot'
 import { API_BASE, api } from '../hooks/useApi'
+import { createPortal } from 'react-dom'
+import { lazy, Suspense } from 'react'
 import SignalMap from './SignalMap'
 import {
   clock,
@@ -36,6 +38,8 @@ import {
   elapsed,
 } from './model'
 import './room.css'
+
+const Studio = lazy(() => import('../studio/Studio'))
 
 const nameOf = (d) => d.root_cause_service_name || 'Unknown origin'
 const address = (id) => '#investigate/' + id
@@ -278,6 +282,7 @@ function Investigation({ id, select, still, member, library }) {
   const [tab, open] = useState('Evidence')
   const [current, pick] = useState('')
   const [notice, say] = useState('')
+  const [studio, showStudio] = useState(false)
   const revision = useRef(0)
   const player = useRef(null)
   async function refresh() {
@@ -333,6 +338,10 @@ function Investigation({ id, select, still, member, library }) {
     )
   const d = data.incident
   const rows = signals(d)
+  if (studio) return createPortal(<Suspense fallback={<p>Opening Studio…</p>}>
+    <Studio initial={data} still={still} member={member} sample={!!library || id === 'example'}
+      refresh={refresh} endpoint={endpoint(id)} exit={() => showStudio(false)}/>
+  </Suspense>, document.body)
   const selected = rows.find((x) => x.id === current) || rows[0]
   const services = new Set(d.affected_services.map((s) => s.service_id))
   if (d.root_cause_service_id) services.add(d.root_cause_service_id)
@@ -374,6 +383,7 @@ function Investigation({ id, select, still, member, library }) {
           </p>
         </div>
         <div className="im-actions">
+          <button onClick={()=>showStudio(true)}>Incident Studio</button>
           <button
             title="Refresh evidence"
             aria-label="Refresh evidence"

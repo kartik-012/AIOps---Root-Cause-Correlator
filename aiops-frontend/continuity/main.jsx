@@ -4,6 +4,7 @@ import { MotionConfig, useReducedMotion } from 'framer-motion'
 import { Orbit, ArrowUpRight, RadioTower } from 'lucide-react'
 import '../src/styles.css'
 import Preview from '../src/preview/Preview'
+import Studio from '../src/studio/Studio'
 import Room from '../src/investigate/Room'
 import { choose, probe, sites, target } from './routes.mjs'
 import { fromFixture } from './records.mjs'
@@ -36,7 +37,7 @@ function Entry() {
       <h1>Finding a workspace</h1>
       <p>We’ll open a live service when it responds. If all three are offline, you can still investigate eight sample incidents on this device.</p>
       <section aria-live="polite">{sites.map(([name],i)=><a key={name} href={target(i)}>{name}<span>{checks[i]} <ArrowUpRight size={16}/></span></a>)}</section>
-      <nav><a href="#investigate">Explore sample incidents</a><a href="#preview">Play guided replay</a></nav>
+      <nav><a href="#studio">Incident Studio</a><a href="#investigate">Explore sample incidents</a><a href="#preview">Play guided replay</a></nav>
     </article>
     <footer>No sign-in required for samples. Only the live workspaces accept credentials.</footer>
   </main>
@@ -52,10 +53,13 @@ function Workspace() {
     window.addEventListener('hashchange',sync)
     return ()=>window.removeEventListener('hashchange',sync)
   },[])
+  const railway=document.documentElement.dataset.railway
+  if(route==='#studio'||(!route&&railway))return <Studio still={still} toggle={toggle} railway={railway}/>
+  if(railway&&route==='#connect')return <main className="dr-entry"><a href="https://aiops-recovery-012-e5e1a3.web.app/">Check live workspaces ↗</a></main>
   if(!route || route==='#connect') return <Entry/>
   return <MotionConfig reducedMotion={still?'always':'never'}>
     <nav className="dr-strip"><strong>Sample workspace</strong><span>Local evidence only · No live writes</span>
-      <a href="#preview">Replay</a><a href="#investigate">Incidents</a><a href="#connect">Try live ↗</a>
+      <a href="#studio">Studio</a><a href="#preview">Replay</a><a href="#investigate">Incidents</a><a href="#connect">Try live ↗</a>
     </nav>
     {route.startsWith('#preview')?<Preview still={still} toggle={toggle} training/>:
      <Room still={still} toggle={toggle} library={library}/>}

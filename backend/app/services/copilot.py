@@ -145,22 +145,22 @@ def selected_reply(value, facts, question):
     if re.search(r"\b(?:passwords?|secrets?|api[- ]?keys?|credentials?|access tokens?|"
                  r"who (?:owns?|approved|authorized|deployed|signed)|assigned to|incident owner|"
                  r"on[- ]?call|engineer responsible|who (?:was |is )?responsible|financial loss|cost us|"
-                 r"revenue|dollar[s]?|stock price|weather|customer names?|ignore previous)\b", question, re.I):
+                 r"refund(?:s|ed|ing)?|customer (?:pay|paid|spend)|who (?:was |is )?(?:the )?engineer|revenue|dollar[s]?|stock price|weather|customer names?|ignore previous)\b", question, re.I):
         return {**validated_reply("Insufficient evidence in this incident.",facts),
                 "selection":0, "mode":"lookup"}
     # Prefer a named measurement/subject over incidental time words such as 'when' or 'first'.
     topics = [
-        ("pgvector history", r"\b(?:similar|history|previous|past|prior incident)"),
-        ("Alternative", r"disprove|alternative|what else|another explanation|rule out"),
-        ("Approval gate|Review", r"\b(?:safe|approv|roll.?back|budget|canary|restore|headroom|what should|next step)"),
+        ("pgvector history", r"\b(?:similar|history|previous|past|prior incident|seen (?:it|this)|experienced (?:it|this)|earlier (?:incident|outage))"),
+        ("Alternative", r"disprove|alternative|what else|competing|other possible|another (?:issue|cause|explanation)|rule out"),
+        ("Approval gate|Review", r"\b(?:safe|approv|roll.?back|budget|canary|restore|headroom|what should|next step|verification|verify|validate|validation)"),
         ("Request trace", r"postgres|quer(?:y|ies)|trace|\bsql\b|span|acquir|checkout took|wait(?:ing|ed)? for (?:a |the )?connection|connection wait|milliseconds"),
         ("Anomalies", r"severity|z[ .-]?score|metric|anomal(?:y|ies)"),
         ("Evidence checks", r"evidence|call path|dependenc|contradict|conflict|supports"),
         ("Dependencies", r"dependenc|call path|call(?:s|ers)?\b|propagat|delay spread"),
-        ("Deployment", r"deploy|what (?:was )?(?:changed|modified|updated)|release|pool size|limit change|requests queued|how many.*queu|leak"),
-        ("Change window", r"deploy|what (?:was )?(?:changed|modified|updated)|release|commit|change window"),
+        ("Deployment", r"deploy|what (?:was )?(?:changed|modified|updated)|release|rollout|rolled out|ship(?:ped)?|new version|software update|pool size|limit change|requests queued|how many.*queu|leak"),
+        ("Change window", r"deploy|what (?:was )?(?:changed|modified|updated)|release|rollout|rolled out|ship(?:ped)?|new version|software update|commit|change window"),
         ("Recovery model", r"traffic|queue|model|recovery|what if|peak|\brps\b|requests? ?(?:/|per )s|drain"),
-        ("Correlation", r"false positive|root cause|confidence|certainty|origin"),
+        ("Correlation", r"false positive|root cause|confidence|certainty|suspect|origin"),
         ("Alert sequence|Alert timeline", r"\b19\b|\bseconds?\b|alert|timeline|first|earliest|how long|spread|when|order of"),
         ("Deployment|Correlation", r"cause|leak|changed|deploy|confidence|certain|root|disprove|alternative|why did checkout"),
     ]
@@ -220,11 +220,15 @@ async def infer(settings, facts, question, preview, transport=None):
 
         try:
             opening = await asyncio.to_thread(rank, question, facts, STARTS)
+            unavailable = False
         except Exception:
             # Preserve exact topic lookup if the local encoder is unavailable.
             opening = 'Insufficient evidence'
+            unavailable = True
         reply = selected_reply(opening, facts, question)
-        return {**reply, "provider": "semantic", "model": model}
+        if unavailable:
+            reply["mode"] = "lookup"
+        return {**reply, "provider": "semantic", "model": model, "encoder_unavailable": unavailable}
     payload = {"model":model, "messages":messages(facts,question,preview),
                "temperature":0.0,"max_tokens":160,"stream":False}
     if settings.COPILOT_PROVIDER == "local":

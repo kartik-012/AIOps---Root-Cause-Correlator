@@ -13,7 +13,7 @@ const files=['index.html',...(await readdir(path.join(outDir,'assets'))).sort().
 const hash=createHash('sha256')
 for(const f of files) hash.update(await readFile(path.join(outDir,f)))
 const revision=hash.digest('hex').slice(0,16)
-const worker=await readFile(path.join(root,'worker.js'),'utf8')
+const worker=(await readFile(path.join(root,'worker.js'),'utf8')).replaceAll('\r\n','\n')
 await writeFile(path.join(outDir,'offline.js'), worker.replace('__REVISION__',revision).replace('/*manifest*/[]',JSON.stringify(files)))
 await writeFile(path.join(outDir,'.nojekyll'),'')
 console.log('Recovery bundle',revision,files.length,'precache entries')

@@ -4,10 +4,19 @@ import { createHash } from 'node:crypto'
 import assert from 'node:assert/strict'
 import { choose, sites, target } from '../aiops-frontend/continuity/routes.mjs'
 import { entry as preferred, alternateEntry } from '../aiops-frontend/src/components/continuity.js'
-const dir=new URL('../aiops-frontend/continuity/dist/', import.meta.url)
-const entry=process.argv.includes('--github') ? alternateEntry : preferred
+const railway=process.argv.includes('--railway')
+const dir=process.env.AIOPS_BUNDLE_URL?new URL(process.env.AIOPS_BUNDLE_URL):new URL('../aiops-frontend/continuity/dist/', import.meta.url)
+async function expected(name){
+  const data=await readFile(new URL(name,dir))
+  if(!railway||name!=='index.html')return data
+  return Buffer.from(data.toString().replace('<html lang="en">','<html lang="en" data-railway="yes">').replace('AIOps · Incident recovery','AIOps · Incident Studio'))
+}
+const entry=railway?"https://aiops-recovery-production.up.railway.app":process.argv.includes('--github') ? alternateEntry : preferred
 function checkHeaders(response) {
   if (entry===alternateEntry) return
+  if(railway){
+    for(const key of ['strict-transport-security','referrer-policy','permissions-policy','cross-origin-opener-policy','cross-origin-resource-policy'])assert.ok(response.headers.get(key),key)
+  }
   assert.equal(response.headers.get('x-frame-options'),'DENY')
   assert.equal(response.headers.get('x-content-type-options'),'nosniff')
   assert.ok(response.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"))
@@ -21,13 +30,21 @@ for(let i=0;i<files.length;i+=4){
     const r=await get(entry+'/'+n)
     assert.equal(r.status,200,n)
     checkHeaders(r)
-    assert.equal(sha(Buffer.from(await r.arrayBuffer())),sha(await readFile(new URL(n,dir))),n)
+    assert.equal(sha(Buffer.from(await r.arrayBuffer())),sha(await expected(n)),n)
   }))
 }
 const root=await get(entry+'/')
 checkHeaders(root)
-assert.equal(sha(Buffer.from(await root.arrayBuffer())),sha(await readFile(new URL('index.html',dir))))
+assert.equal(sha(Buffer.from(await root.arrayBuffer())),sha(await expected('index.html')))
 console.log(files.length,'public files match the local release')
+if(railway){
+  const probe=await get(entry+'/ready')
+  checkHeaders(probe)
+  const status=await probe.json()
+  assert.equal(status.revision,sha(await expected('offline.js')).slice(0,16))
+  assert.equal(status.ready,true)
+  console.log('HTTPS readiness matches release',status.revision)
+}
 if(!process.argv.includes('--assets-only')){
   const status=new Map()
   for(const [label,site] of sites){

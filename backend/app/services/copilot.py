@@ -216,6 +216,13 @@ def validated_reply(text: str, facts: list[Fact]):
 
 
 async def infer(settings, facts, question, preview, transport=None):
+    # Current incident facts have no verified geographic impact field. A place
+    # in a service name or a similar case cannot establish customer impact.
+    if re.search(r"\b(?:regions?|countries|country|cities|city|geograph\w*|"
+                 r"locations?|continents?|availability zones?|data ?cent(?:er|re)s?)\b", question, re.I):
+        return {**validated_reply("Insufficient evidence in this incident.", facts),
+                "selection": 0, "mode": "lookup", "provider": "policy", "model": None,
+                "next_check": "Check region-tagged request counts and error rates for the same time window."}
     if redact(question) != question or re.search(
         r"\b(?:medical|salary|salaries|credit card|bank account|home address|"
         r"social security|personal phone|employee number|payroll|precise cost|"

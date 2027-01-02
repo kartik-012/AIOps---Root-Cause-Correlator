@@ -226,3 +226,12 @@ def test_queue_restarts(monkeypatch):
         assert report["latest_dead_letter"] == dead and report["handled"] == 2
         txn.rollback()
     engine.dispose()
+
+
+@pytest.mark.parametrize("question", ["Which regions were impacted by cache eviction?",
+                         "Which cities saw slow checkout?", "Did this occur in one availability zone?"])
+def test_geographic_abstention(question):
+    import asyncio
+    from app.services import copilot
+    result = asyncio.run(copilot.infer(None, copilot.REPLAY, question, True))
+    assert not result["citations"] and "region-tagged" in result["next_check"]

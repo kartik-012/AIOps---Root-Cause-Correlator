@@ -203,6 +203,7 @@ export function Copilot({ detail, investigation, preview = false, jump, offline 
                     {preview&&source?.chapter!=null&&<button onClick={()=>jump(source.chapter)}>Show on timeline</button>}</div>
                   </details>
                 }):<p>{shown.answer}</p>}
+                {shown.next_check&&<div className="co-fact"><b>Next check</b><p>{shown.next_check}</p></div>}
                 {shown.quality&&<details><summary>Answer quality · {shown.quality.samples} requests</summary>
                  <small>Current worker · last hour, up to 200 requests · {shown.quality.encoder_errors} encoder errors · {shown.quality.fallbacks} generation fallbacks · {shown.quality.abstentions} refusals · {shown.quality.slow} over 5 seconds</small></details>}
                 {shown.evidence && <div className="co-fact"><b>Original evidence</b><p>{shown.evidence}</p></div>}

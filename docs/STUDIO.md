@@ -33,3 +33,8 @@ The free Railway service runs a small, non-root Node server from deploy/aiops-ra
 Build with `npm --prefix aiops-frontend run build:continuity`. Copy the resulting continuity/dist to public beside deploy/railway/server.mjs and Dockerfile. Verify that release with `node scripts/check_multicloud.mjs --railway --assets-only`. For older hosts use AIOPS_BUNDLE_URL pointing to the original build directory as a file URL with a trailing slash. The signed-in build uses `npm --prefix aiops-frontend run build`. The release branch keeps the two builds separate. No schema migration is required for the drill.
 
 The import limit is 150 KB and 300 normalized events. Only import sanitized service names and labels. Span attributes are discarded except for the service name. Durations preserve milliseconds and the replay clock bins starts by second. Imported traces do not infer service dependencies. Existing cases capture graph data when the view opens. Durable historical topology, third-party review and cross-provider production writes remain open.
+## Extra drills
+
+Open **Response** on the Railway checkout sample. Advance five minutes to test escalation, acknowledge the fallback page, transfer a command role and retry a failed ticket delivery. Assign a follow-up and verify a later War room run to close it. Sample on-call assignments use UTC hours and display each responder's time zone. Quota, key rotation and delivery controls operate on training data only.
+
+Open **Compare current map** to inspect a routing change without rewriting the original. Under **Quality**, delay A14 by ten seconds, then inspect arrival order and restore the event clock. See the [latest test report](STUDIO-STATUS.md) for load, image inventory, detector false alarms and outstanding work.

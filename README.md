@@ -1,5 +1,7 @@
 # ⚡ AIOps Root Cause Correlator
 
+[Try Incident Studio without signing in](https://aiops-recovery-production.up.railway.app/) · [Three-minute interview guide](docs/STUDIO.md) · [60-item release review](docs/STUDIO-STATUS.md)
+
 > **Autonomous Distributed Incident Correlation & Causal Inference Platform** 
 > *Isolating microservice root causes from cascading alert storms in under 800ms with deterministic graph theory, EWMA anomaly baselines, gRPC diagnostic verification, and Kafka event streaming.*
 

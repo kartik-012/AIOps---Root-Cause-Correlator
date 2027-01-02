@@ -21,7 +21,8 @@ function checkHeaders(response) {
   assert.equal(response.headers.get('x-content-type-options'),'nosniff')
   assert.ok(response.headers.get('content-security-policy')?.includes("frame-ancestors 'none'"))
 }
-const origin=new URL(entry).origin
+// The Railway demo navigates to the preferred recovery entry before probing apps.
+const origin=new URL(railway?preferred:entry).origin
 const get=(url,headers={})=>fetch(url,{headers,credentials:'omit',redirect:'error',signal:AbortSignal.timeout(90000)})
 const sha=b=>createHash('sha256').update(b).digest('hex')
 const files=['index.html','offline.js',...(await readdir(new URL('assets/',dir))).map(n=>'assets/'+n)]

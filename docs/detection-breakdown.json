@@ -1,0 +1,337 @@
+{
+  "scope": "Synthetic raw detector before suppression. Positive unless labeled false alarm. Delay from first injected event to first detection, in fixture seconds. Fixed baseline uses absolute injected z >= 3. No ingestion or wall-clock latency.",
+  "groups": {
+    "single_root_cause": {
+      "detector": {
+        "cases": 19,
+        "positives": 19,
+        "negatives": 0,
+        "false_alarms": 0,
+        "missed": 0,
+        "median_signal_delay_s": 0
+      },
+      "fixed": {
+        "cases": 19,
+        "positives": 19,
+        "negatives": 0,
+        "false_alarms": 0,
+        "missed": 0,
+        "median_signal_delay_s": 0
+      }
+    },
+    "multi_root_cause": {
+      "detector": {
+        "cases": 5,
+        "positives": 5,
+        "negatives": 0,
+        "false_alarms": 0,
+        "missed": 0,
+        "median_signal_delay_s": 0
+      },
+      "fixed": {
+        "cases": 5,
+        "positives": 5,
+        "negatives": 0,
+        "false_alarms": 0,
+        "missed": 0,
+        "median_signal_delay_s": 0
+      }
+    },
+    "false_positive": {
+      "detector": {
+        "cases": 4,
+        "positives": 0,
+        "negatives": 4,
+        "false_alarms": 4,
+        "missed": 0,
+        "median_signal_delay_s": null
+      },
+      "fixed": {
+        "cases": 4,
+        "positives": 0,
+        "negatives": 4,
+        "false_alarms": 2,
+        "missed": 0,
+        "median_signal_delay_s": null
+      }
+    },
+    "blast_radius": {
+      "detector": {
+        "cases": 2,
+        "positives": 2,
+        "negatives": 0,
+        "false_alarms": 0,
+        "missed": 0,
+        "median_signal_delay_s": 0.0
+      },
+      "fixed": {
+        "cases": 2,
+        "positives": 2,
+        "negatives": 0,
+        "false_alarms": 0,
+        "missed": 0,
+        "median_signal_delay_s": 0.0
+      }
+    },
+    "all": {
+      "detector": {
+        "cases": 30,
+        "positives": 26,
+        "negatives": 4,
+        "false_alarms": 4,
+        "missed": 0,
+        "median_signal_delay_s": 0.0
+      },
+      "fixed": {
+        "cases": 30,
+        "positives": 26,
+        "negatives": 4,
+        "false_alarms": 2,
+        "missed": 0,
+        "median_signal_delay_s": 0.0
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": 1,
+      "name": "db_pool_exhaustion",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 2,
+      "name": "memory_leak",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 3,
+      "name": "cpu_spike",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 4,
+      "name": "network_latency_injection",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 5,
+      "name": "pod_crash_loop",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 6,
+      "name": "disk_io_saturation",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 7,
+      "name": "cold_start_storm",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 8,
+      "name": "config_error",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 9,
+      "name": "dependency_timeout_misconfig",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 10,
+      "name": "cascading_retry_storm",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 11,
+      "name": "certificate_expiry",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 12,
+      "name": "rate_limiter_misfire",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 13,
+      "name": "queue_backlog",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 14,
+      "name": "bad_deploy_regression",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 15,
+      "name": "resource_limit_misconfig",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 16,
+      "name": "dns_resolution_failure",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 17,
+      "name": "connection_leak",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 18,
+      "name": "autoscaler_misconfig",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 19,
+      "name": "dual_independent_cpu_memory",
+      "type": "multi_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 20,
+      "name": "triple_independent_failures",
+      "type": "multi_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 21,
+      "name": "dual_converge_downstream",
+      "type": "multi_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 22,
+      "name": "split_cluster_failure",
+      "type": "multi_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 23,
+      "name": "dual_config_errors",
+      "type": "multi_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 24,
+      "name": "independent_cert_and_leak",
+      "type": "single_root_cause",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 25,
+      "name": "daily_traffic_surge",
+      "type": "false_positive",
+      "expected": false,
+      "detector": 0,
+      "fixed": null
+    },
+    {
+      "id": 26,
+      "name": "weekly_batch_job",
+      "type": "false_positive",
+      "expected": false,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 27,
+      "name": "gradual_organic_growth",
+      "type": "false_positive",
+      "expected": false,
+      "detector": 0,
+      "fixed": null
+    },
+    {
+      "id": 28,
+      "name": "planned_maintenance_window",
+      "type": "false_positive",
+      "expected": false,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 29,
+      "name": "early_stage_cascade",
+      "type": "blast_radius",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    },
+    {
+      "id": 30,
+      "name": "contained_failure",
+      "type": "blast_radius",
+      "expected": true,
+      "detector": 0,
+      "fixed": 0
+    }
+  ]
+}

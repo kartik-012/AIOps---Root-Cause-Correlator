@@ -249,3 +249,17 @@ export function percentile(rows, key, p) {
     .sort((a, b) => a - b)
   return values[Math.ceil(p * values.length) - 1] ?? '—'
 }
+export function playback(rows, delayed) {
+  if (!delayed) return rows
+  return rows
+    .map((r) => (r.id === 'A14' ? { ...r, observed: r.t, t: 17 } : r))
+    .sort((a, b) => a.t - b.t)
+}
+export function compareGraph(before, now) {
+  const key = (e) => JSON.stringify(e)
+  const delta = (a, b) => {
+    const known = new Set(b.map(key))
+    return a.filter((e) => !known.has(key(e)))
+  }
+  return { added: delta(now, before), removed: delta(before, now) }
+}

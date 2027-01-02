@@ -88,3 +88,73 @@ test('OTLP uses nanoseconds, drops free text and rejects invalid intervals', () 
   span.endTimeUnixNano = span.startTimeUnixNano
   assert.throws(() => importRows(doc), /Invalid OTLP span 1/)
 })
+import { dispatch, initial, quota, rotation } from '../src/studio/dispatch.js'
+test('acknowledgement stops escalation, fallback fires at most once', () => {
+  assert.equal(rotation(23)[1].name, 'Ari')
+  const page = dispatch(initial(), { type: 'page', hour: 9 })
+  const pass = (s) =>
+    Array.from({ length: 12 }).reduce(
+      (state) => dispatch(state, { type: 'minute' }),
+      s,
+    )
+  assert.equal(pass(dispatch(page, { type: 'ack' })).page.escalated, false)
+  const late = pass(page)
+  assert.equal(
+    late.log.filter((l) => l.message.includes('Escalated')).length,
+    1,
+  )
+  assert.equal(late.log[0].at, 5)
+  assert.equal(dispatch(late, { type: 'ack' }).page.ackAt, 12)
+})
+test('handoff is pending until accepted and duplicate notifications reuse a receipt', () => {
+  const pending = dispatch(initial(), {
+    type: 'handoff',
+    role: 'Commander',
+    target: 'Kai',
+  })
+  assert.equal(pending.roles.Commander, 'Ari')
+  const active = dispatch(pending, { type: 'accept' })
+  assert.equal(active.roles.Commander, 'Kai')
+  const failed = dispatch(active, { type: 'deliver', fail: true })
+  const sent = dispatch(failed, { type: 'deliver', fail: false })
+  assert.equal(sent.ticket.attempts, 2)
+  assert.ok(sent.ticket.receipt)
+  assert.equal(dispatch(sent, { type: 'deliver' }), sent)
+})
+test('a task needs a later verified run and rollback removes open-task eligibility', () => {
+  const done = dispatch(initial(), { type: 'run', pass: true })
+  const current = dispatch(done, {
+    type: 'task',
+    owner: 'Kai',
+    due: '2027-03-15',
+    title: 'Replay',
+  })
+  const close = { type: 'close', id: 1 }
+  assert.equal(dispatch(current, close), current)
+  const verified = dispatch(current, { type: 'run', pass: true })
+  assert.equal(dispatch(verified, close).tasks[0].proof, 2)
+  const rollback = dispatch(verified, { type: 'run', pass: false })
+  assert.equal(dispatch(rollback, close), rollback)
+})
+test('quota warnings precede exhaustion and missing data stays unknown', () => {
+  assert.deepEqual(
+    [0, 80, 100, null].map((n) => quota(n, 100)),
+    ['Available', 'Warning', 'Exhausted', 'Unknown'],
+  )
+})
+import { playback, compareGraph, graph } from '../src/studio/model.js'
+test('late telemetry changes arrival order without changing observed time', () => {
+  const replay = playback(demo, true)
+  assert.equal(replay.find((r) => r.z).id, 'A15')
+  assert.equal(replay.find((r) => r.id === 'A14').observed, 7)
+  assert.equal(demo.find((r) => r.z).id, 'A14')
+})
+test('changing the current graph leaves the incident snapshot intact', () => {
+  const original = structuredClone(graph)
+  const changed = graph.slice(1).concat([['Edge', 'Risk']])
+  assert.deepEqual(compareGraph(graph, changed), {
+    added: [['Edge', 'Risk']],
+    removed: [['Edge', 'Checkout']],
+  })
+  assert.deepEqual(graph, original)
+})

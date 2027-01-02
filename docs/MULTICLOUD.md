@@ -73,7 +73,7 @@ The router reads a revision and [conditions its write on that revision](https://
 
 ### Current deployment constraints
 
-On 2 January 2027 Railway reported that the free workspace had reached its project limit. The [Free plan](https://docs.railway.com/pricing/free-plan) permits one project with up to three services. The existing project belongs to a different application. No paid upgrade or change to that service was made. Free services may sleep or stop at the usage limit.
+The existing free Railway project now also hosts [Incident Studio](https://aiops-recovery-production.up.railway.app/) as a separate service. The original application remains unchanged. Studio runs only public exercises, with idle sleep and a readiness check. It shares the project's free allowance and may become unavailable if that allowance runs out. No production secrets, database roles or identity service were installed there. See the [release review](STUDIO-STATUS.md) for verification and exclusions.
 
 [Render documents its IPv4 constraint](https://render.com/articles/how-to-connect-a-render-service-to-supabase-postgres). The free Supabase session pooler negotiated TLS with the project CA, but the client rejected the connection when channel binding was required. Keep that requirement. Each production app needs verified connectivity to both direct database endpoints. [Railway outbound IPv6](https://docs.railway.com/networking/outbound-networking) is a separate opt-in. An independent app, independent identity host, working direct connections, automatic credential renewal and a coordinated migration are still outstanding.
 

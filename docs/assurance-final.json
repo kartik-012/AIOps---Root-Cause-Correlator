@@ -1,0 +1,223 @@
+{
+  "timestamp": "2027-01-02T15:04:41.129908+00:00",
+  "incidents": 10000,
+  "anomalies": 30000,
+  "services": 100,
+  "users": 128,
+  "warmup": 100,
+  "stages": [
+    {
+      "by_route": {
+        "auth": {
+          "requests": 200,
+          "p50_ms": 33.81,
+          "p95_ms": 61.09,
+          "p99_ms": 85.17
+        },
+        "incidents": {
+          "requests": 200,
+          "p50_ms": 60.88,
+          "p95_ms": 105.07,
+          "p99_ms": 131.11
+        },
+        "correlation": {
+          "requests": 200,
+          "p50_ms": 66.63,
+          "p95_ms": 102.81,
+          "p99_ms": 118.73
+        },
+        "investigations": {
+          "requests": 200,
+          "p50_ms": 90.3,
+          "p95_ms": 142.71,
+          "p99_ms": 170.35
+        },
+        "services": {
+          "requests": 200,
+          "p50_ms": 58.69,
+          "p95_ms": 100.15,
+          "p99_ms": 125.08
+        }
+      },
+      "concurrency": 8,
+      "requests": 1000,
+      "seconds": 8.42,
+      "requests_per_second": 118.71,
+      "outcomes": {
+        "200": 1000
+      },
+      "errors": 0,
+      "failed_routes": {},
+      "routes": {
+        "auth": 200,
+        "incidents": 200,
+        "correlation": 200,
+        "investigations": 200,
+        "services": 200
+      },
+      "p50_ms": 62.42,
+      "p95_ms": 120.76,
+      "p99_ms": 142.71
+    },
+    {
+      "by_route": {
+        "correlation": {
+          "requests": 600,
+          "p50_ms": 319.61,
+          "p95_ms": 433.74,
+          "p99_ms": 496.01
+        },
+        "auth": {
+          "requests": 600,
+          "p50_ms": 284.31,
+          "p95_ms": 383.12,
+          "p99_ms": 451.96
+        },
+        "services": {
+          "requests": 600,
+          "p50_ms": 311.32,
+          "p95_ms": 420.92,
+          "p99_ms": 472.68
+        },
+        "incidents": {
+          "requests": 600,
+          "p50_ms": 321.53,
+          "p95_ms": 428.28,
+          "p99_ms": 484.32
+        },
+        "investigations": {
+          "requests": 600,
+          "p50_ms": 365.31,
+          "p95_ms": 479.29,
+          "p99_ms": 532.69
+        }
+      },
+      "concurrency": 32,
+      "requests": 3000,
+      "seconds": 30.23,
+      "requests_per_second": 99.23,
+      "outcomes": {
+        "200": 3000
+      },
+      "errors": 0,
+      "failed_routes": {},
+      "routes": {
+        "correlation": 600,
+        "auth": 600,
+        "services": 600,
+        "incidents": 600,
+        "investigations": 600
+      },
+      "p50_ms": 317.61,
+      "p95_ms": 441.1,
+      "p99_ms": 496.97
+    },
+    {
+      "by_route": {
+        "incidents": {
+          "requests": 800,
+          "p50_ms": 593.22,
+          "p95_ms": 712.02,
+          "p99_ms": 775.12
+        },
+        "auth": {
+          "requests": 800,
+          "p50_ms": 559.87,
+          "p95_ms": 685.58,
+          "p99_ms": 883.44
+        },
+        "investigations": {
+          "requests": 800,
+          "p50_ms": 622.69,
+          "p95_ms": 749.93,
+          "p99_ms": 909.77
+        },
+        "correlation": {
+          "requests": 800,
+          "p50_ms": 593.75,
+          "p95_ms": 710.79,
+          "p99_ms": 762.68
+        },
+        "services": {
+          "requests": 800,
+          "p50_ms": 590.81,
+          "p95_ms": 708.89,
+          "p99_ms": 760.08
+        }
+      },
+      "concurrency": 64,
+      "requests": 4000,
+      "seconds": 37.52,
+      "requests_per_second": 106.61,
+      "outcomes": {
+        "200": 4000
+      },
+      "errors": 0,
+      "failed_routes": {},
+      "routes": {
+        "incidents": 800,
+        "auth": 800,
+        "investigations": 800,
+        "correlation": 800,
+        "services": 800
+      },
+      "p50_ms": 591.49,
+      "p95_ms": 717.94,
+      "p99_ms": 818.31
+    },
+    {
+      "by_route": {
+        "incidents": {
+          "requests": 800,
+          "p50_ms": 1130.76,
+          "p95_ms": 2719.4,
+          "p99_ms": 4585.24
+        },
+        "investigations": {
+          "requests": 800,
+          "p50_ms": 1159.53,
+          "p95_ms": 2346.07,
+          "p99_ms": 3829.11
+        },
+        "correlation": {
+          "requests": 800,
+          "p50_ms": 1126.93,
+          "p95_ms": 2475.82,
+          "p99_ms": 4736.93
+        },
+        "services": {
+          "requests": 800,
+          "p50_ms": 1132.34,
+          "p95_ms": 2695.54,
+          "p99_ms": 4772.64
+        },
+        "auth": {
+          "requests": 800,
+          "p50_ms": 1096.51,
+          "p95_ms": 2209.82,
+          "p99_ms": 3231.56
+        }
+      },
+      "concurrency": 128,
+      "requests": 4000,
+      "seconds": 38.38,
+      "requests_per_second": 104.22,
+      "outcomes": {
+        "200": 4000
+      },
+      "errors": 0,
+      "failed_routes": {},
+      "routes": {
+        "incidents": 800,
+        "investigations": 800,
+        "correlation": 800,
+        "services": 800,
+        "auth": 800
+      },
+      "p50_ms": 1126.33,
+      "p95_ms": 2515.07,
+      "p99_ms": 4421.98
+    }
+  ],
+  "scope": "Disposable Docker network, one release worker, internal HTTP, TLS PostgreSQL, seeded viewer sessions, synthetic read traffic"
+}

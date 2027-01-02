@@ -1,0 +1,50 @@
+{
+  "scope": "Disposable Docker, PostgreSQL synchronous TLS physical streaming. Prewarmed standby, forced primary removal, scripted promotion. Synthetic writes stop before removal. Excludes app routing and cloud recovery.",
+  "runs": [
+    {
+      "run": 1,
+      "logical_bytes": 37748736,
+      "stream_start": "2027-01-02T10:43:58.551142+00:00",
+      "writes_seconds": 1.364,
+      "attempts": 160,
+      "acknowledged": 128,
+      "duplicate_submissions": 32,
+      "primary_stop": "2027-01-02T10:44:00.386175+00:00",
+      "first_confirmed_write": "2027-01-02T10:44:02.300771+00:00",
+      "seconds_to_write": 1.914,
+      "missing_acknowledged": 0,
+      "duplicate_rows": 0,
+      "reconciled": true
+    },
+    {
+      "run": 2,
+      "logical_bytes": 37748736,
+      "stream_start": "2027-01-02T10:44:16.667886+00:00",
+      "writes_seconds": 1.399,
+      "attempts": 160,
+      "acknowledged": 128,
+      "duplicate_submissions": 32,
+      "primary_stop": "2027-01-02T10:44:18.628091+00:00",
+      "first_confirmed_write": "2027-01-02T10:44:20.640072+00:00",
+      "seconds_to_write": 2.011,
+      "missing_acknowledged": 0,
+      "duplicate_rows": 0,
+      "reconciled": true
+    },
+    {
+      "run": 3,
+      "logical_bytes": 37748736,
+      "stream_start": "2027-01-02T10:44:34.770819+00:00",
+      "writes_seconds": 1.383,
+      "attempts": 160,
+      "acknowledged": 128,
+      "duplicate_submissions": 32,
+      "primary_stop": "2027-01-02T10:44:36.790427+00:00",
+      "first_confirmed_write": "2027-01-02T10:44:38.344937+00:00",
+      "seconds_to_write": 1.555,
+      "missing_acknowledged": 0,
+      "duplicate_rows": 0,
+      "reconciled": true
+    }
+  ]
+}

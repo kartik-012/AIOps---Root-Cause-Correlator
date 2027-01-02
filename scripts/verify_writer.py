@@ -131,6 +131,22 @@ def failback_drill(url,engine,audit,add):
         ('reserve','aiops_mirror'),('preferred','aiops_rejoin'),('postgres','aiops_witness')])
     router=Failback(p,s,m,r,w)
     factory=router.factory()
+    # Epoch zero intentionally supports the original mirror until initial reconciliation.
+    router.reconcile()
+    for bind,table in ((p,"position"),(s,"authority")):
+        with bind.connect() as conn:
+            assert conn.scalar(text(f"SELECT epoch FROM writer_guard.{table} WHERE singleton")) > 0
+    # A repair login cannot conduct a routine write without explicit repair context.
+    for bind in (m, r):
+        try:
+            with bind.begin() as conn:
+                add(conn, "repair-as-app")
+        except SQLAlchemyError as exc:
+            if getattr(exc.orig, "pgcode", None) != "25006":
+                raise
+        else:
+            raise AssertionError("Repair role accepted an ordinary business write")
+    print("Both repair logins refused ordinary writes outside the repair context")
     control=make_url(url).set(database='template1').render_as_string(hide_password=False)
     def online(name,enabled):
         with psycopg2.connect(control) as db:
@@ -196,6 +212,46 @@ def failback_drill(url,engine,audit,add):
     write('recovered','primary')
     assert audit(p)==audit(s)==expected
     print('Interrupted final commit restored from newer peer without replay')
+    from app.services import casebook
+    from uuid import uuid4
+    from types import SimpleNamespace
+    from app.api.v1 import investigation as api
+    from unittest.mock import patch
+    from datetime import datetime
+    actor = "fixture_operator"
+    key = uuid4()
+    operation = uuid4()
+    request = SimpleNamespace(state=SimpleNamespace(user={"username":actor, "role":"operator"}))
+    with factory() as db, db.begin():
+        db.execute(text("""INSERT INTO workspace_users(username,role,password_hash)
+            VALUES(:u,'operator','disabled')"""),{"u":actor})
+        db.add(api.Incident(id=key,timestamp_start=datetime(2026,1,1)))
+        db.flush()
+        casebook.store(db,key,{"graph":{"origin":"fixture","edges":[]}})
+    def post():
+        with factory() as db, patch.object(api,"get_settings",return_value=SimpleNamespace(MULTI_USER=True)):
+            body = api.Event(kind="note", version=0, operation=operation, note="Observe saturation")
+            return api.update_incident(key,body,request,db)
+    event.listen(p,'commit',fault)
+    try:
+        post()
+    except SQLAlchemyError as exc:
+        assert 'Simulated loss' in str(exc)
+    else:
+        raise AssertionError("Missing incident commit fault")
+    finally:
+        event.remove(p,'commit',fault)
+    p.dispose()
+    online("preferred",False)
+    assert post()["version"]==1 and router.active=="secondary"
+    online("preferred",True)
+    assert post()["version"]==1 and router.active=="primary"
+    for bind in (p,s):
+        with bind.connect() as conn:
+            assert conn.scalar(text("SELECT count(*) FROM incident_activity WHERE incident_id=:id"),{"id":key})==1
+            assert conn.scalar(text("SELECT count(*) FROM workspace_audit WHERE subject=:id"),{"id":str(key)})==1
+            assert casebook.get(conn,key)["graph"]["origin"]=="fixture"
+    print("Case receipt survived interrupted commit, retry on reserve and retry after failback")
 
 
 def main(outage=False):

@@ -1,0 +1,13 @@
+{
+  "checked_at": "2027-01-02T15:04:51.529048+00:00",
+  "scope": "Local synthetic reads only. No deployment or rollback performed.",
+  "baseline_sha256": "589ddd2e12a2645e13be17ec7cbea992ccf8c5ab2c31b914348940088a0b6b4f",
+  "candidate_sha256": "4fbe2b43a5e145a961151056486181003e03294923c25964939a0f8621c1ea13",
+  "reasons": [
+    "128 clients exceeded 1500 ms p95",
+    "128 clients regressed over 25% on p95_ms",
+    "128 clients regressed over 25% on p99_ms"
+  ],
+  "decision": "hold",
+  "next_step": "Keep the current release and investigate"
+}

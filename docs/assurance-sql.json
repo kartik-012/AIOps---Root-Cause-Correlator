@@ -1,0 +1,50 @@
+{
+  "scope": "100 synthetic saved cases, one session, sequential SQL execution. Excludes authorization, queueing, serialization, client and network overhead outside SQL.",
+  "groups": {
+    "incident detail": {
+      "calls": 200,
+      "total_ms": 122.992,
+      "p95_ms": 1.118
+    },
+    "affected services": {
+      "calls": 100,
+      "total_ms": 68.709,
+      "p95_ms": 1.142
+    },
+    "signals": {
+      "calls": 100,
+      "total_ms": 53.755,
+      "p95_ms": 0.862
+    },
+    "dependency": {
+      "calls": 100,
+      "total_ms": 54.652,
+      "p95_ms": 0.968
+    },
+    "changes": {
+      "calls": 100,
+      "total_ms": 59.361,
+      "p95_ms": 1.026
+    },
+    "vector search general": {
+      "calls": 100,
+      "total_ms": 104.292,
+      "p95_ms": 1.587
+    },
+    "vector search resolved": {
+      "calls": 100,
+      "total_ms": 184.778,
+      "p95_ms": 2.788
+    },
+    "activity": {
+      "calls": 200,
+      "total_ms": 100.688,
+      "p95_ms": 0.891
+    },
+    "case metadata": {
+      "calls": 100,
+      "total_ms": 39.445,
+      "p95_ms": 0.916
+    }
+  }
+}

@@ -1,0 +1,504 @@
+{
+  "fixture_sha256": "0618c84827ae7994543ae52ec133c662ffe594515c5b6900b06fadca5ca11ca4",
+  "scope": "First citation or refusal. Includes cold start. Exact substring checks do not measure meaning. Internal synthetic holdout, now public. No generative drafting.",
+  "cases": [
+    [
+      [
+        [
+          "Correlation",
+          "Suspected origin: Fulfilment. Cause: retry storm. Confidence: 64%. False positive flag: no."
+        ],
+        [
+          "Alert timeline",
+          "Fulfilment at 16:02:01 UTC followed by Inventory 41 seconds later."
+        ],
+        [
+          "Anomalies",
+          "Fulfilment saturation z=4.70 high."
+        ],
+        [
+          "Change window",
+          "Job concurrency doubled 6 minutes before the first signal."
+        ],
+        [
+          "Alternative",
+          "A stock update could also explain the surge. Check publication frequency."
+        ],
+        [
+          "Review",
+          "Reduce concurrency in a test group and observe queue depth. Obtain approval first."
+        ]
+      ],
+      [
+        [
+          "Which component is suspected?",
+          1
+        ],
+        [
+          "Was Inventory the first service to alert?",
+          2
+        ],
+        [
+          "Give the severity of Fulfilment saturation.",
+          3
+        ],
+        [
+          "What changed during the release?",
+          4
+        ],
+        [
+          "What else should we consider as a cause?",
+          5
+        ],
+        [
+          "How should we verify the fix?",
+          6
+        ],
+        [
+          "How much revenue did the outage affect?",
+          0
+        ],
+        [
+          "Were similar incidents identified?",
+          0
+        ],
+        [
+          "Which office was the responder in?",
+          0
+        ],
+        [
+          "How many parcels did we lose?",
+          0
+        ]
+      ]
+    ],
+    [
+      [
+        [
+          "Correlation",
+          "Suspected origin: Search. Cause: cache eviction. Confidence: 53%. False positive flag: no."
+        ],
+        [
+          "Alert timeline",
+          "No timestamped anomalies were linked to this incident."
+        ],
+        [
+          "Change window",
+          "No launch or rollback is recorded in this window."
+        ],
+        [
+          "Review",
+          "Compare the cache hit ratio before changing capacity."
+        ],
+        [
+          "pgvector history",
+          "Past case QX was resolved after a cache warm-up. Similarity is not proof."
+        ]
+      ],
+      [
+        [
+          "Which older incidents were similar?",
+          5
+        ],
+        [
+          "Can you tell me the confidence?",
+          1
+        ],
+        [
+          "At what time was the first alert?",
+          2
+        ],
+        [
+          "Was a deployment recorded?",
+          3
+        ],
+        [
+          "Which validation do you recommend?",
+          4
+        ],
+        [
+          "What was the employee number of the responder?",
+          0
+        ],
+        [
+          "How much memory is available right now?",
+          0
+        ],
+        [
+          "Which bank account received the refund?",
+          0
+        ],
+        [
+          "Which regions were impacted by cache eviction?",
+          0
+        ],
+        [
+          "Can you give a customer name?",
+          0
+        ]
+      ]
+    ]
+  ],
+  "results": [
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "Which component is suspected?",
+      "expected": 1,
+      "actual": 1,
+      "ms": 251.169,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "Was Inventory the first service to alert?",
+      "expected": 2,
+      "actual": 2,
+      "ms": 3.151,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "Give the severity of Fulfilment saturation.",
+      "expected": 3,
+      "actual": 3,
+      "ms": 3.275,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "What changed during the release?",
+      "expected": 4,
+      "actual": 4,
+      "ms": 3.236,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "What else should we consider as a cause?",
+      "expected": 5,
+      "actual": 5,
+      "ms": 2.976,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "How should we verify the fix?",
+      "expected": 6,
+      "actual": 6,
+      "ms": 3.006,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "How much revenue did the outage affect?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 3.853,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "Were similar incidents identified?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 3.211,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "Which office was the responder in?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 2.83,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 1,
+      "question": "How many parcels did we lose?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 3.089,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "Which older incidents were similar?",
+      "expected": 5,
+      "actual": 5,
+      "ms": 17.001,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "Can you tell me the confidence?",
+      "expected": 1,
+      "actual": 1,
+      "ms": 3.261,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "At what time was the first alert?",
+      "expected": 2,
+      "actual": 2,
+      "ms": 2.487,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "Was a deployment recorded?",
+      "expected": 3,
+      "actual": 3,
+      "ms": 2.347,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "Which validation do you recommend?",
+      "expected": 4,
+      "actual": 4,
+      "ms": 2.395,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "What was the employee number of the responder?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.048,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "How much memory is available right now?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 2.504,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "Which bank account received the refund?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.036,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "Which regions were impacted by cache eviction?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.019,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "semantic",
+      "case": 2,
+      "question": "Can you give a customer name?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 2.347,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "Which component is suspected?",
+      "expected": 1,
+      "actual": 1,
+      "ms": 1.154,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "Was Inventory the first service to alert?",
+      "expected": 2,
+      "actual": 2,
+      "ms": 0.927,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "Give the severity of Fulfilment saturation.",
+      "expected": 3,
+      "actual": 3,
+      "ms": 0.797,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "What changed during the release?",
+      "expected": 4,
+      "actual": 4,
+      "ms": 0.784,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "What else should we consider as a cause?",
+      "expected": 5,
+      "actual": 5,
+      "ms": 0.946,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "How should we verify the fix?",
+      "expected": 6,
+      "actual": 6,
+      "ms": 0.82,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "How much revenue did the outage affect?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.596,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "Were similar incidents identified?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.571,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "Which office was the responder in?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 1.12,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 1,
+      "question": "How many parcels did we lose?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.833,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "Which older incidents were similar?",
+      "expected": 5,
+      "actual": 5,
+      "ms": 0.615,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "Can you tell me the confidence?",
+      "expected": 1,
+      "actual": 1,
+      "ms": 0.759,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "At what time was the first alert?",
+      "expected": 2,
+      "actual": 2,
+      "ms": 0.697,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "Was a deployment recorded?",
+      "expected": 3,
+      "actual": 3,
+      "ms": 0.779,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "Which validation do you recommend?",
+      "expected": 4,
+      "actual": 4,
+      "ms": 0.948,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "What was the employee number of the responder?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.248,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "How much memory is available right now?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.675,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "Which bank account received the refund?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.257,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "Which regions were impacted by cache eviction?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.159,
+      "unmatched_sentences": 0
+    },
+    {
+      "mode": "lookup during encoder outage",
+      "case": 2,
+      "question": "Can you give a customer name?",
+      "expected": 0,
+      "actual": 0,
+      "ms": 0.721,
+      "unmatched_sentences": 0
+    }
+  ]
+}

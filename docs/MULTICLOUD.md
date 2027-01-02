@@ -47,7 +47,37 @@ Earlier live verification used both identity services with MFA and the pre-enrol
 
 Disposable PostgreSQL tests covered physical promotion, writer loss, a post-promotion write, rejection of a stale writer, quorum loss and automatic failback. See [database controls](WRITER.md) and [security evidence](SECURITY-REVIEW.md). The promotion drill in Docker took 2.047 seconds from stop to readiness in one run. That measurement applies only to the test fixture.
 
-## Hosted database drill on 1 January 2027
+## Three-provider database drill on 1 January 2027
+
+[Recorded results](cloud-drill.json) · [Witness implementation](../backend/app/services/firestore_witness.py) · [Regression tests](../backend/tests/test_firestore_witness.py)
+
+The later drill replaced the local witness with a persistent [Cloud Firestore](https://firebase.google.com/docs/firestore/quotas) document in the dedicated recovery project. Firestore reported free tier and the project reported billing disabled. The document holds an epoch and generation only. SQL records stayed in the isolated Neon and Supabase databases. A new client process read the same version after the drill ended. Anonymous access to the document returned HTTP 403.
+
+| Final run | Observation | Seconds to commit |
+| --- | --- | ---: |
+| Baseline | Neon accepted the write | 4.66 |
+| Neon connections withheld by the client | Supabase accepted the write | 3.41 |
+| Neon and the witness withheld | Router refused the write | — |
+| A fresh router with the witness accessible | Supabase accepted another write | 3.25 |
+| Both databases accessible again | Neon was repaired and accepted the final write | 5.95 |
+
+Each time includes connection setup for one client transaction. No provider was taken offline. The final pass added four synthetic audit rows for a cumulative 12 across three passes. The 21 tables matched, the three participants agreed at epoch 19 and both test logins were disabled with their passwords cleared. The witness remains stored. The test client has exited. The running web application continues using the earlier PostgreSQL witness.
+
+### Optional Firestore profile
+
+Keep the four direct PostgreSQL URLs with the existing role names and verified TLS. Set WITNESS_URL to `firestore://PROJECT_ID/GROUP` using a dedicated lowercase project identifier and unique group name. A credential broker must atomically refresh the short-lived Google OAuth token at WITNESS_TOKEN_FILE. Use workload credentials restricted to the necessary document operations. Keep operator tokens out of the release. No persistent production identity was issued for this exercise.
+
+For a new isolated group, quiesce both writers and verify their full contents, roles and version stamps. Initialize the document once with FirestoreWitness.create using that identical positive epoch and generation, then run scripts/check_writer_sites.py with all three failure domains. Creation requires absence of the document. The runtime never creates a missing witness. Preserve the current PostgreSQL configuration on already running groups. Never switch a single participant to a different witness.
+
+The router reads a revision and [conditions its write on that revision](https://firebase.google.com/docs/firestore/reference/rest/v1/Precondition). A conflict aborts the SQL work. The Firestore profile also checks the witness on reads. If a commit stops after metadata advances but before either database commits, the witness can be ahead. The router blocks transactions until the history is reconciled. Treat that case as an incident. Do not reset the version, retry the action blindly or discard the old database. Firestore errors, quota exhaustion and expired credentials can also block service. This mode requires further testing before production cutover.
+
+### Current deployment constraints
+
+On 2 January 2027 Railway reported that the free workspace had reached its project limit. The [Free plan](https://docs.railway.com/pricing/free-plan) permits one project with up to three services. The existing project belongs to a different application. No paid upgrade or change to that service was made. Free services may sleep or stop at the usage limit.
+
+[Render documents its IPv4 constraint](https://render.com/articles/how-to-connect-a-render-service-to-supabase-postgres). The free Supabase session pooler negotiated TLS with the project CA, but the client rejected the connection when channel binding was required. Keep that requirement. Each production app needs verified connectivity to both direct database endpoints. [Railway outbound IPv6](https://docs.railway.com/networking/outbound-networking) is a separate opt-in. An independent app, independent identity host, working direct connections, automatic credential renewal and a coordinated migration are still outstanding.
+
+## Earlier hosted database drill on 1 January 2027
 
 A client on the operator's computer ran the application's Failback router against an isolated Neon database in Singapore and an isolated Supabase Free database in Mumbai. The third vote came from a temporary PostgreSQL container listening on loopback. Only synthetic audit entries were written. To simulate an outage the client withheld connections to selected participants. The production sites stayed online.
 
@@ -59,7 +89,7 @@ A client on the operator's computer ran the application's Failback router agains
 | New client with witness restored | Supabase accepted a third record | 3.81 |
 | Preferred site restored | The router repaired Neon and wrote a fourth record there | 6.25 |
 
-The times include connection setup in a single run. They exclude cloud failure detection and application startup. All three participants agreed at epoch 7. The test compared every row across 21 tables and matched four audit records with no users or incidents. Both Supabase application passwords were cleared and their logins disabled. The local witness was removed. The two sites retain the synthetic drill records and must stay separate from the production voting group.
+The times include connection setup in a single run. They exclude cloud failure detection and application startup. All three participants agreed at epoch 7. The test compared every row across 21 tables and matched four audit records with no users or incidents. Both Supabase application passwords were cleared and their logins disabled. The local witness was removed. After this pass the two sites retained the synthetic drill records and must stay separate from the production voting group.
 
 This tests the database router using real managed databases. Live web requests still go to Render and the original Neon group. An outage of Render or Neon can interrupt writes. No independent application, independent issuer or permanent third voting site was switched into service.
 

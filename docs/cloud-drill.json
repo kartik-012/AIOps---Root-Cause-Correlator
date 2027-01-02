@@ -1,0 +1,44 @@
+{
+  "date_utc": "2027-01-01",
+  "scope": "Isolated hosted database-router exercise. The client withheld selected connections. Production traffic and provider infrastructure were not interrupted.",
+  "primary": "Neon Singapore",
+  "secondary": "Supabase Mumbai",
+  "witness": "Firestore Standard, asia-south1, billing disabled",
+  "duration_seconds_including_connections": {
+    "baseline": 4.66,
+    "first_secondary_write": 3.41,
+    "second_secondary_write": 3.25,
+    "return_to_primary": 5.95
+  },
+  "quorum_loss_write": "refused",
+  "final_epoch": 19,
+  "fresh_process_checked": true,
+  "matched_tables": 21,
+  "synthetic_audit_records_total": 12,
+  "new_records_in_this_run": 4,
+  "users": 0,
+  "incidents": 0,
+  "standby_promoted_after_return": false,
+  "standby_test_logins_disabled": 2,
+  "remaining_role_sessions": 0,
+  "direct_client_tls": "TLSv1.3",
+  "server_enforces_ssl": true,
+  "witness_anonymous_read_status": 403,
+  "supabase_advisor": {
+    "errors": 0,
+    "warnings": 0,
+    "suggestions": 0
+  },
+  "backend_tests": 282,
+  "application_image": {
+    "id": "sha256:bd65bb1df78de173f71869cdc8d0f1c090f10bc24325768c3b21c0b88c357523",
+    "tool": "Trivy",
+    "scanned": "2027-01-01T15:27:01.702231451Z",
+    "advisory_database_updated": "2026-12-31T07:08:14.143578721Z",
+    "os": "wolfi",
+    "scope": "Local Docker release image. Recognized OS and Python packages and secret rules. Excludes live builder, compiled native code, model and identity services.",
+    "known_package_findings": 0,
+    "secret_findings": 0
+  },
+  "independent_human_assessment": false
+}

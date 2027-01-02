@@ -46,6 +46,10 @@ def check(settings, locations):
     with ExitStack() as stack:
         for key, url in [(P, urls[0]), (S, urls[1]), (W, urls[2]),
                          (P, settings.REJOIN_URL), (S, settings.MIRROR_URL)]:
+            if key == W and url.startswith("firestore://"):
+                from app.services.firestore_witness import FirestoreWitness
+                versions[W], _ = FirestoreWitness(url).read()
+                continue
             engine = create_engine(url, hide_parameters=True, connect_args={"connect_timeout": 6})
             stack.callback(engine.dispose)
             conn = stack.enter_context(engine.connect())

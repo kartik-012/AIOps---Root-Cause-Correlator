@@ -11,6 +11,7 @@ from sqlalchemy import event
 from sqlalchemy.exc import OperationalError, SQLAlchemyError
 from sqlalchemy.orm import Session, sessionmaker
 
+from app.services.firestore_witness import FirestoreWitness, PendingVote
 from app.services.writer import capture, check_schema, replace_rows
 
 P, S, W = "primary", "secondary", "witness"
@@ -48,6 +49,9 @@ def latest(states):
 
 
 def advance(conn, key, stamp, promoted=False, rows=None):
+    if key == W and isinstance(conn, PendingVote):
+        conn.stage(stamp)
+        return
     sql = f"UPDATE writer_guard.{TABLE[key]} SET epoch=%(epoch)s,generation=%(generation)s"
     params = dict(epoch=stamp[0])
     if key == S:
@@ -76,6 +80,10 @@ class Failback:
         with ExitStack() as stack:
             peers, states = {}, {}
             for site, engine in self.control.items():
+                if site == W and isinstance(engine, FirestoreWitness):
+                    states[W], revision = engine.read()
+                    peers[W] = PendingVote(engine, states[W].stamp, revision)
+                    continue
                 if site == key:
                     conn = source
                 else:
@@ -88,7 +96,13 @@ class Failback:
                 states[site] = Version(*conn.exec_driver_sql(READ[site] + " FOR UPDATE").one())
                 peers[site] = conn
             yield peers, states
-            # Data goes before metadata. An interrupted last COMMIT is
+            # Unlike the PostgreSQL transaction, the document read cannot
+            # hold a lock. Win the conditional write before committing data.
+            # A crash after that point can leave the witness ahead. Fail
+            # closed in latest() and require manual recovery in that case.
+            if isinstance(peers.get(W), PendingVote):
+                peers.pop(W).commit()
+            # For PostgreSQL, data goes before metadata. An interrupted last COMMIT is
             # ambiguous. Reconcile on the next transaction, never replay.
             for site in (S, P, W):
                 if site in peers and site != key:
@@ -118,7 +132,11 @@ class Failback:
         return active, stamp
 
     def select(self):
-        # Two matching data copies are sufficient on the normal read path.
+        # The conditional document update precedes both data commits. Even
+        # two agreeing copies might lag an interrupted update.
+        if isinstance(self.control[W], FirestoreWitness):
+            return self.reconcile()
+        # Two matching data copies are sufficient on the normal PostgreSQL read path.
         try:
             with self.control[P].connect() as first, self.control[S].connect() as second:
                 a = Version(*first.exec_driver_sql(READ[P]).one())

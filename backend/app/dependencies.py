@@ -50,7 +50,11 @@ def _build_session_factory(settings: Settings) -> sessionmaker[Session]:
         if settings.WITNESS_URL:
             from app.services.failback import Failback
             rejoin = _build_engine(settings.model_copy(update={"DATABASE_URL": settings.REJOIN_URL}))
-            witness = _build_engine(settings.model_copy(update={"DATABASE_URL": settings.WITNESS_URL}))
+            if settings.WITNESS_URL.startswith("firestore://"):
+                from app.services.firestore_witness import FirestoreWitness
+                witness = FirestoreWitness(settings.WITNESS_URL)
+            else:
+                witness = _build_engine(settings.model_copy(update={"DATABASE_URL": settings.WITNESS_URL}))
             return Failback(engine, backup, mirror, rejoin, witness).factory()
         return Writer(engine, backup, mirror).factory()
     return sessionmaker(bind=engine, autocommit=False, autoflush=False)

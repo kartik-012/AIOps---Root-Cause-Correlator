@@ -36,9 +36,16 @@ def validate(settings):
         raise ValueError("Writer handover requires a protected primary")
     urls = [make_url(x) for x in (settings.DATABASE_URL, settings.WRITER_URL, settings.MIRROR_URL)]
     roles = ["aiops_routed", "aiops_app", "aiops_mirror"]
+    document = settings.WITNESS_URL.startswith("firestore://")
     if settings.REJOIN_URL and settings.WITNESS_URL:
-        urls.extend([make_url(settings.REJOIN_URL), make_url(settings.WITNESS_URL)])
-        roles.extend(["aiops_rejoin","aiops_witness"])
+        urls.append(make_url(settings.REJOIN_URL))
+        roles.append("aiops_rejoin")
+        if document:
+            from app.services.firestore_witness import document_path
+            document_path(settings.WITNESS_URL)
+        else:
+            urls.append(make_url(settings.WITNESS_URL))
+            roles.append("aiops_witness")
     for url, role in zip(urls, roles):
         if (url.drivername != "postgresql" or url.username != role or not url.password
                 or not re.fullmatch("[a-zA-Z0-9.-]+", url.host or "")
@@ -53,7 +60,7 @@ def validate(settings):
         restore, witness = map(make_url, (settings.REJOIN_URL, settings.WITNESS_URL))
         hosts = {u.host.lower().rstrip(".") for u in (a,b,witness) if u.host}
         if (len(hosts) != 3 or (restore.host,restore.port,restore.database) != (a.host,a.port,a.database)
-                or len({u.password for u in [*urls,restore,witness]}) != 5):
+                or len({u.password for u in urls}) != len(urls)):
             raise ValueError("Use independent witness and recovery logins")
     if (a.host.lower().rstrip(".") == b.host.lower().rstrip(".")
             or (b.host,b.port,b.database) != (c.host,c.port,c.database)

@@ -45,8 +45,15 @@ class FirestoreWitness:
         try:
             with httpx.Client(timeout=6, trust_env=False, follow_redirects=False,
                               transport=self.transport) as client:
+                credential = self.token()
                 response = client.request(method, self.endpoint,
-                                          headers={"Authorization": "Bearer " + self.token()}, **kwargs)
+                                          headers={"Authorization": "Bearer " + credential}, **kwargs)
+                # A mounted token may have rotated during the request. Never retry a vote.
+                if method == "GET" and response.status_code == 401:
+                    fresh = self.token()
+                    if credential != fresh:
+                        response = client.request(method, self.endpoint,
+                                                  headers={"Authorization": "Bearer " + fresh}, **kwargs)
                 if response.status_code != 200:
                     raise SQLAlchemyError(f"Witness refused operation ({response.status_code})")
                 return response.json()

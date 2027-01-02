@@ -36,6 +36,7 @@ import {
   impact,
 } from './model'
 import WarRoom from './WarRoom'
+import Metadata from './Metadata'
 import Network from './Network'
 import { Accuracy, Reliability } from './Metrics'
 import './studio.css'
@@ -220,15 +221,30 @@ export default function Studio({
         }))
       : demo,
   )
-  const [snapshot] = useState(() => {
-    if (!initial) return graph
+  const stored = initial?.team?.casebook?.graph
+  const resolveEdges = (items) => {
     const ids = new Map(
-      signals(initial.incident).map((r) => [r.service_id, r.name]),
+      initial.incident.affected_services.map((s) => [
+        s.service_id,
+        s.service_name,
+      ]),
     )
-    return (initial.assessment?.edges || [])
-      .map((e) => [ids.get(e.from), ids.get(e.to)])
-      .filter((p) => p.every(Boolean))
-  })
+    if (initial.incident.root_cause_service_id)
+      ids.set(
+        initial.incident.root_cause_service_id,
+        initial.incident.root_cause_service_name,
+      )
+    for (const r of signals(initial.incident)) ids.set(r.service_id, r.name)
+    return (items || []).map((e) => [
+      ids.get(e.from) || e.from,
+      ids.get(e.to) || e.to,
+    ])
+  }
+  const [sessionGraph] = useState(() =>
+    initial ? resolveEdges(initial.assessment?.edges) : graph,
+  )
+  const snapshot = stored ? resolveEdges(stored.edges) : sessionGraph
+  const [saved, saveQueries] = useState([])
   const featured = !initial && !custom,
     practice = !initial || sample
   const [delayed, delay] = useState(false),
@@ -236,11 +252,16 @@ export default function Studio({
   const all = featured ? playback(source, delayed) : custom || source
   const currentEdges = featured
     ? [...graph.filter(([, b]) => b !== 'Risk'), ['Checkout', 'Risk']]
-    : snapshot
+    : initial
+      ? resolveEdges(initial.assessment?.edges)
+      : snapshot
   const edges = custom ? [] : compare ? currentEdges : snapshot
   const delta = compareGraph(snapshot, currentEdges)
   const nodes = [
-    ...new Set([...(custom ? [] : snapshot.flat()), ...all.map((r) => r.name)]),
+    ...new Set([
+      ...(custom ? [] : [...snapshot.flat(), ...currentEdges.flat()]),
+      ...all.map((r) => r.name),
+    ]),
   ]
   const end = all.at(-1)?.t || 0
   const [at, time] = useState(end),
@@ -264,7 +285,9 @@ export default function Studio({
   const active = new Set(rows.filter((r) => r.z).map((r) => r.name))
   const id = initial?.incident.id || (custom ? 'LOCAL' : 'INC-2841')
   const matches = initial
-    ? (initial.previous || []).filter((p) => p.resolved && !p.flagged)
+    ? (initial.resolved_matches || initial.previous || []).filter(
+        (p) => p.resolved && !p.flagged,
+      )
     : featured
       ? similar(rows)
       : []
@@ -300,6 +323,7 @@ export default function Studio({
     send({ type: 'reset' })
     compareNow(false)
     delay(false)
+    saveQueries([])
     load(data)
     time((data || source).at(-1)?.t || 0)
     pick(data ? data[0].name : 'Payments')
@@ -412,6 +436,7 @@ export default function Studio({
         <dialog ref={palette}>
           <div className="st-flex">
             <input
+              maxLength={80}
               value={query}
               autoFocus
               onChange={(e) => search(e.target.value)}
@@ -419,6 +444,24 @@ export default function Studio({
               placeholder="Find a service or action"
             />
             <button onClick={() => palette.current.close()}>Close</button>
+            <button
+              disabled={!query.trim() || saved.includes(query.trim())}
+              onClick={() => saveQueries([query.trim(), ...saved].slice(0, 8))}
+            >
+              Save search
+            </button>
+            {saved.map((q) => (
+              <div key={q}>
+                <button onClick={() => search(q)}>{q}</button>
+                <button
+                  aria-label={'Remove ' + q}
+                  onClick={() => saveQueries(saved.filter((v) => v !== q))}
+                >
+                  ×
+                </button>
+              </div>
+            ))}
+            <small>Saved for this view only</small>
           </div>
           {commands
             .filter(([name]) =>
@@ -540,10 +583,14 @@ export default function Studio({
                     ? compare
                       ? 'Current · checkout / v4.9'
                       : 'Snapshot · checkout / v4.8'
-                    : 'Session snapshot'}{' '}
+                    : compare
+                      ? 'Current dependencies'
+                      : stored
+                        ? 'Captured ' + new Date(stored.at).toLocaleString()
+                        : 'Session snapshot'}{' '}
                 · Drag to rotate
               </p>
-              {featured && (
+              {(featured || stored) && (
                 <div className="st-flex">
                   <button
                     aria-pressed={compare}
@@ -553,10 +600,13 @@ export default function Studio({
                   </button>
                   {compare && (
                     <small>
-                      Added {delta.added.map((e) => e.join(' → ')).join(', ')} ·
-                      removed{' '}
-                      {delta.removed.map((e) => e.join(' → ')).join(', ')}.
-                      Alerts stay historical.
+                      Added{' '}
+                      {delta.added.map((e) => e.join(' → ')).join(', ') ||
+                        'none'}{' '}
+                      · removed{' '}
+                      {delta.removed.map((e) => e.join(' → ')).join(', ') ||
+                        'none'}
+                      . Alerts stay historical.
                     </small>
                   )}
                 </div>
@@ -752,6 +802,12 @@ export default function Studio({
                 {side === 'Quality' && (
                   <>
                     <h2>{groups.length} event groups</h2>
+                    {initial?.assessment?.metadata && (
+                      <Metadata
+                        value={initial.assessment.metadata}
+                        canInspect={!!member && !member.recovery}
+                      />
+                    )}
                     <p>
                       Group identical service, metric and deviation within three
                       seconds of the first alert.
@@ -830,6 +886,13 @@ export default function Studio({
                   {m.id.slice(0, 12)} / {percent(m.similarity)} match
                 </span>
                 <h3>{m.cause}</h3>
+                {m.resolved_at && (
+                  <small>
+                    Resolved {new Date(m.resolved_at).toLocaleString()} · same
+                    workspace and environment · cosine similarity across seven
+                    signal attributes
+                  </small>
+                )}
                 <p>{m.common?.join(' · ')}</p>
                 <p>
                   {m.action ||
@@ -846,6 +909,8 @@ export default function Studio({
           <WarRoom
             key={run}
             practice={practice}
+            active={view === 'War room'}
+            signals={all}
             team={initial?.team}
             member={member}
             refresh={refresh}

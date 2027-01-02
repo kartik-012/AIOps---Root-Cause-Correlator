@@ -14,6 +14,7 @@ from app.config import get_settings
 from app.dependencies import DBSession
 from app.security import verify_operator_access, MutationRateLimiter
 from app.services import generation
+from app.services.privacy import claims, quality
 from app.services.copilot import REPLAY, infer, record_facts, provider, InferenceUnavailable
 
 
@@ -74,6 +75,7 @@ async def copilot_status():
 @router.post("/copilot/ask")
 async def ask(payload: Question, request: Request, db: DBSession, _operator=Depends(verify_operator_access)):
     await run_in_threadpool(quota.check_or_raise, request.client.host if request.client else "local")
+    started = time.monotonic()
     preview = payload.incident == "INC-4821"
     if slots.locked():
         raise HTTPException(429,"Copilot is busy. Please retry shortly.")
@@ -96,4 +98,6 @@ async def ask(payload: Question, request: Request, db: DBSession, _operator=Depe
             raise HTTPException(503,"No verified model response. Review the incident evidence.") from None
     if payload.generate and generation.enabled(get_settings()):
         result = await generation.generate(get_settings(), facts, result)
-    return {**result,"incident":str(payload.incident),"simulated":preview}
+    quality.record(result, time.monotonic() - started)
+    return {**result, "claims": claims(result), "quality": quality.report(),
+            "incident":str(payload.incident),"simulated":preview}

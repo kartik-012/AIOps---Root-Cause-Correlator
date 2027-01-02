@@ -76,3 +76,23 @@ def test_missing_or_malformed_fields():
         reply = httpx.Response(200, json={"fields": fields, "updateTime": "v1"})
         with pytest.raises(SQLAlchemyError):
             FirestoreWitness(URL, lambda: "temporary", httpx.MockTransport(lambda _: reply)).read()
+
+
+def test_rotation_during_read_and_ambiguous_write():
+    calls = []
+    credentials = iter(["expired", "renewed", "renewed"])
+
+    def respond(req):
+        calls.append(req.method)
+        if req.method == "PATCH":
+            raise httpx.ReadTimeout("lost acknowledgement")
+        if req.headers["authorization"] == "Bearer expired":
+            return httpx.Response(401)
+        return httpx.Response(200, json={"fields": values(*STAMP), "updateTime": "v2"})
+
+    voter = FirestoreWitness(URL, lambda: next(credentials), httpx.MockTransport(respond))
+    version, rev = voter.read()
+    assert version == Version(*STAMP, True)
+    with pytest.raises(SQLAlchemyError):
+        voter.compare_and_set(rev, STAMP)
+    assert calls == ["GET", "GET", "PATCH"]

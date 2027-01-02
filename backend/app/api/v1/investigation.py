@@ -13,6 +13,7 @@ from app.config import get_settings
 from app.dependencies import DBSession
 from app.identity import audit, principal
 from app.models.db_models import Incident
+from app.services import casebook
 from app.services.assessment import check_evidence, prior_matches, utc
 
 router = APIRouter(prefix="/investigations")
@@ -22,6 +23,10 @@ class Event(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
     version: int = Field(ge=0)
     kind: Literal["claim", "assign", "note", "monitor", "resolve", "reopen"]
+    operation: UUID | None = None
+    review: Literal["pin", "unpin", "correct", "accept", "decline", "capture"] | None = None
+    target: int | None = Field(default=None, gt=0)
+    evidence: UUID | None = None
     simulation: Literal["propose", "approve", "reject", "run", "verify", "rollback"] | None = None
     owner: str | None = Field(default=None, max_length=48)
     note: str = Field(default="", max_length=1000)
@@ -56,7 +61,7 @@ def drill_note(state, step, actor):
         raise HTTPException(409, "Review the latest simulation step.")
     if step in {"approve", "reject"} and state["actor"] == actor:
         raise HTTPException(403, "Another responder must review this proposal.")
-    return PREFIX + step + " · RB-07 · isolate candidate traffic in simulation only"
+    return PREFIX + step + " · RB-07 v1.1 · isolate candidate traffic in simulation only"
 
 
 def state_for(row, latest):
@@ -112,7 +117,8 @@ def team(db, row, user):
         members = db.scalars(text("""SELECT username FROM workspace_users
             WHERE active AND role IN ('admin','operator') ORDER BY username""")).all()
     return {**state_for(row, events[0] if events else None), "members": members, "events": events,
-            "drill": drill_state(db, row.id)}
+            "drill": drill_state(db, row.id),
+            "casebook": None if getattr(get_settings(), "RECOVERY_ONLY", False) else casebook.get(db, row.id)}
 
 
 @router.get("/{incident_id}")
@@ -126,6 +132,7 @@ def investigate(incident_id: UUID, request: Request, db: DBSession):
         "incident": detail,
         "assessment": check_evidence(db, row, detail),
         "previous": prior_matches(db, row),
+        "resolved_matches": prior_matches(db, row, resolved=True),
         "team": team(db, row, user),
         "environment": row.environment,
         "recorded": utc(row.created_at),
@@ -143,6 +150,13 @@ def update_incident(incident_id: UUID, event: Event, request: Request, db: DBSes
     row = db.scalar(select(Incident).where(Incident.id == incident_id).with_for_update())
     if not row:
         raise HTTPException(404, "Stored incident not found")
+    if role not in {"operator", "admin"} or getattr(get_settings(), "RECOVERY_ONLY", False):
+        raise HTTPException(403, "Operator access required.")
+    operation = casebook.receipt_key(incident_id, actor, event.operation) if event.operation else None
+    digest = casebook.fingerprint(event)
+    existing = casebook.result(db, operation, digest)
+    if existing:
+        return existing
     latest = (
         db.execute(
             text("""SELECT version,phase,owner_name FROM incident_activity
@@ -152,15 +166,21 @@ def update_incident(incident_id: UUID, event: Event, request: Request, db: DBSes
         .mappings()
         .first()
     )
+    if event.version != (latest["version"] if latest else 0):
+        raise HTTPException(409, "Review the latest activity first.")
+    if event.review:
+        if len(event.note) > 850:
+            raise HTTPException(422, "Limit the correction to 850 characters.")
+        book = casebook.get(db, incident_id)
+        event.note = casebook.annotate(db, row, book, event, actor)
+        casebook.store(db, incident_id, book)
+    elif event.target or event.evidence:
+        raise HTTPException(422, "Select a review operation.")
     if event.note.startswith(PREFIX):
         raise HTTPException(422, "Reserved simulation prefix.")
     if event.simulation:
         if event.kind != "note" or event.note or event.owner:
             raise HTTPException(422, "Simulation events must be separate from team changes.")
-        if role not in {"operator", "admin"}:
-            raise HTTPException(403, "Operator access required")
-        if event.version != (latest["version"] if latest else 0):
-            raise HTTPException(409, "Review the latest activity first.")
         event.note = drill_note(drill_state(db, incident_id), event.simulation, actor)
     owner, phase = transition(state_for(row, latest), event, actor, role)
     if event.kind == "assign" and not db.scalar(
@@ -192,6 +212,8 @@ def update_incident(incident_id: UUID, event: Event, request: Request, db: DBSes
             note=event.note,
         ),
     )
-    audit(db, actor, "incident." + event.kind, str(incident_id))
+    response = {"version": event.version + 1, "phase": phase, "owner": owner}
+    casebook.remember(db, operation, digest, response)
+    audit(db, actor, "incident." + (event.review or event.kind), str(incident_id))
     db.commit()
-    return {"version": event.version + 1, "phase": phase, "owner": owner}
+    return response

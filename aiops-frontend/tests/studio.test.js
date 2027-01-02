@@ -158,3 +158,26 @@ test('changing the current graph leaves the incident snapshot intact', () => {
   })
   assert.deepEqual(graph, original)
 })
+
+import { release, drafts } from '../src/studio/runbooks.js'
+test('training procedure covers each state and keeps internal details out of updates', () => {
+  for (const state of [
+    'ready',
+    'pending',
+    'approved',
+    'observed',
+    'verified',
+    'reverted',
+    'rejected',
+  ]) {
+    assert.ok(release.steps[state])
+    for (const phase of ['open', 'monitoring', 'resolved']) {
+      const result = drafts('payments.local / oncall-name', phase, state, 900)
+      assert.match(result.internal, /payments.local/)
+      assert.doesNotMatch(
+        result.external,
+        /payments.local|oncall-name|900|simulation/,
+      )
+    }
+  }
+})

@@ -64,7 +64,8 @@ async def get_status(request: Request):
     if producer.journal:
         from app.kafka.journal import stats
         history = await asyncio.to_thread(stats)
-        history.update(restored=producer.journal.restored, telemetry_skipped=telemetry.skipped)
+        history.update(restored=producer.journal.restored, telemetry_skipped=getattr(telemetry, "skipped", 0),
+                       audit_skipped=getattr(audit, "skipped", 0))
     return {
         "history": history,
         "producer_connected": producer.producer is not None and (broker is None or broker.returncode is None),

@@ -188,9 +188,11 @@ def _persist_correlated_incident_sync(
         inc_id = db_incident.id
 
         affected_names: list[str] = []
+        captured_ids = {root_svc_uuid} if root_svc_uuid else set()
         for aff in inc.affected_services:
             try:
                 aff_uuid = uuid.UUID(aff.service_id)
+                captured_ids.add(aff_uuid)
                 db.add(
                     IncidentAffectedService(
                         incident_id=inc_id,
@@ -219,6 +221,9 @@ def _persist_correlated_incident_sync(
                 .values(incident_id=inc_id)
             )
 
+        if get_settings().MULTI_USER and db.get_bind().dialect.name == "postgresql":
+            from app.services import casebook
+            casebook.store(db, inc_id, {"graph": casebook.snapshot(db, captured_ids, "correlation")})
         db.commit()
         return inc_id, root_svc_uuid, affected_names
     except SQLAlchemyError as exc:
@@ -500,4 +505,3 @@ async def run_lagged_cross_correlation(payload: LaggedCorrelationRequest, db: DB
         "is_causally_aligned": res.is_causally_aligned,
         "lag_profile": {str(k): v for k, v in res.lag_profile.items()},
     }
-

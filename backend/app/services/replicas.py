@@ -100,6 +100,8 @@ def save(key, payload, version=None):
 
 
 def load(key):
+    if str(key).startswith(("case:v1:", "receipt:v1:")):
+        return None
     with get_session_factory()() as db:
         return db.execute(
             text("SELECT payload,version FROM workspace_actions WHERE id=:k AND expires_at>now()"),

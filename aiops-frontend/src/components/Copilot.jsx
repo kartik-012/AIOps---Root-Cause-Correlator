@@ -195,7 +195,16 @@ export function Copilot({ detail, investigation, preview = false, jump, offline 
                       ? 'Model-assisted evidence selection'
                       : 'AI draft · verify against sources'}
                 </small>
-                <p>{shown.answer}</p>
+                {shown.claims?.length?shown.claims.map((line,i)=>{
+                  const source=shown.sources?.find(s=>s.id===line.source)
+                  return <details key={i} className="co-claim">
+                    <summary>{line.text} <b>[{line.source}]</b></summary>
+                    <div className="co-fact"><b>{source?.title}</b>{source?.observed&&<small> · Incident start {new Date(source.observed).toLocaleString()}</small>}<p>{source?.text}</p>
+                    {preview&&source?.chapter!=null&&<button onClick={()=>jump(source.chapter)}>Show on timeline</button>}</div>
+                  </details>
+                }):<p>{shown.answer}</p>}
+                {shown.quality&&<details><summary>Answer quality · {shown.quality.samples} requests</summary>
+                 <small>Current worker · last hour, up to 200 requests · {shown.quality.encoder_errors} encoder errors · {shown.quality.fallbacks} generation fallbacks · {shown.quality.abstentions} refusals · {shown.quality.slow} over 5 seconds</small></details>}
                 {shown.evidence && <div className="co-fact"><b>Original evidence</b><p>{shown.evidence}</p></div>}
                 {shown.local && preview && (
                   <button

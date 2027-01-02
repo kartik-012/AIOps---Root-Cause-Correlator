@@ -6,7 +6,8 @@ import re
 from uuid import UUID
 
 import httpx
-from app.services.assessment import check_evidence, prior_matches
+from app.services.assessment import check_evidence, prior_matches, utc
+from app.services.privacy import clean_fact, redact
 from sqlalchemy.orm import Session
 
 from app.api.v1.correlation import query_incident_detail_joined
@@ -19,6 +20,7 @@ class Fact:
     title: str
     text: str
     chapter: int | None = None
+    observed: str | None = None
 
 
 REPLAY = (
@@ -71,7 +73,7 @@ def record_facts(db: Session, incident_id: UUID) -> list[Fact]:
     facts.append(Fact("Alternative",assessment["alternative"] + " " + assessment["test"]))
     facts.append(Fact("Review",assessment["test"] +
                       " Verify spare capacity and obtain human approval before a canary. No change was executed by this assistant."))
-    return facts
+    return [Fact(f.title, clean_fact(f.text), f.chapter, utc(row.timestamp_start).isoformat()) for f in facts]
 
 
 class InferenceUnavailable(Exception):
@@ -208,12 +210,20 @@ def validated_reply(text: str, facts: list[Fact]):
     available = set(re.findall(number, ' '.join(facts[i-1].text for i in ids)))
     if not numbers.issubset(available):
         raise InferenceUnavailable()
-    return {"answer":text, "citations":ids,
-            "sources":[{"id":i,"title":fact.title,"text":fact.text,"chapter":fact.chapter}
+    return {"answer":redact(text), "citations":ids,
+            "sources":[{"id":i,"title":fact.title,"text":fact.text,"chapter":fact.chapter, **({"observed":fact.observed} if fact.observed else {})}
                        for i,fact in enumerate(facts,1)]}
 
 
 async def infer(settings, facts, question, preview, transport=None):
+    if redact(question) != question or re.search(
+        r"\b(?:medical|salary|salaries|credit card|bank account|home address|"
+        r"social security|personal phone|employee number|payroll|precise cost|"
+        r"compensation|full name|mobile number|billing address|customers? paid|"
+        r"invoice|profit|loss in (?:usd|inr)|reimbursement)\b", question, re.I
+    ):
+        return {**validated_reply("Insufficient evidence in this incident.", facts),
+                "selection": 0, "mode": "lookup", "provider": "policy", "model": None}
     url, model, headers = provider(settings)
     if settings.COPILOT_PROVIDER == "semantic":
         from app.services.semantic import rank

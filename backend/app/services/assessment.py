@@ -1,8 +1,9 @@
 """Evidence checks shared by the incident view and the read-only copilot."""
 
-from datetime import timedelta, timezone
+from datetime import datetime, timedelta, timezone
 from sqlalchemy import select
 
+from app.services.privacy import redact
 from app.models.db_models import DeploymentEvent, Incident, ServiceDependency
 
 
@@ -41,7 +42,7 @@ def check_evidence(db, row, detail):
             )
     affected = set(names) - {None}
     edges = db.execute(
-        select(ServiceDependency.from_service_id, ServiceDependency.to_service_id).where(
+        select(ServiceDependency.from_service_id, ServiceDependency.to_service_id, ServiceDependency.last_seen_at).where(
             ServiceDependency.from_service_id.in_(affected),
             ServiceDependency.to_service_id.in_(affected),
         )
@@ -49,7 +50,7 @@ def check_evidence(db, row, detail):
     # A call travels from caller to dependency. A failure can travel the opposite way.
     reached = {root} if root else set()
     while True:
-        extra = {source for source, target in edges if target in reached} - reached
+        extra = {source for source, target, _ in edges if target in reached} - reached
         if not extra:
             break
         reached.update(extra)
@@ -123,13 +124,14 @@ def check_evidence(db, row, detail):
     )
     return {
         "checks": [{"state": s, "label": label, "text": message} for s, label, message in checks],
-        "edges": [{"from": a, "to": b} for a, b in edges],
+        "edges": [{"from": a, "to": b} for a, b, _ in edges],
+        "metadata": dependency_quality(edges),
         "alternative": alternative,
         "test": test,
     }
 
 
-def prior_matches(db, row):
+def prior_matches(db, row, resolved=False):
     if db.get_bind().dialect.name != "postgresql" or row.anomaly_signature is None:
         return []
     distance = Incident.anomaly_signature.cosine_distance(row.anomaly_signature)
@@ -140,9 +142,11 @@ def prior_matches(db, row):
             Incident.tenant_id == row.tenant_id,
             Incident.environment == row.environment,
             Incident.anomaly_signature.is_not(None),
+            *((Incident.timestamp_end.is_not(None), Incident.timestamp_end <= row.timestamp_start,
+               Incident.was_false_positive.is_(False)) if resolved else ()),
         )
         .order_by(distance)
-        .limit(2)
+        .limit(5 if resolved else 2)
     ).all()
     return [
         {
@@ -152,7 +156,18 @@ def prior_matches(db, row):
             "similarity": round(min(1.0, 1 - delta), 4),
             "start": utc(inc.timestamp_start),
             "resolved": bool(inc.timestamp_end),
+            **({"action": redact(inc.resolution_action or "")[:350], "resolved_at": utc(inc.timestamp_end)}
+               if resolved else {}),
         }
         for inc, delta in matches
         if delta is not None and -1e-6 <= delta <= 0.25
     ]
+
+
+def dependency_quality(edges):
+    now = datetime.now(timezone.utc)
+    times = [utc(t) for _, _, t in edges if t is not None]
+    return {"total": len(edges), "unknown": len(edges) - len(times),
+            "stale": sum(now - t > timedelta(hours=24) for t in times),
+            "future": sum(t - now > timedelta(minutes=5) for t in times),
+            "checked_at": now.isoformat()}

@@ -106,26 +106,83 @@ export function Accuracy() {
 export function Reliability({ evidence }) {
   const [objective, set] = useState(0.995),
     [healthy, fix] = useState(false)
+  const [journey, choose] = useState('Checkout')
+  const sets = {
+    Checkout: cohorts,
+    'Sign-in': [
+      {
+        version: '2.1',
+        regions: [
+          ['US', 5000, 10],
+          ['EU', 5000, 10],
+        ],
+        latency: 125,
+      },
+      {
+        version: '2.2',
+        regions: [
+          ['US', 1000, 11],
+          ['EU', 1000, 13],
+        ],
+        latency: 241,
+      },
+    ],
+    Search: [
+      {
+        version: '7.6',
+        regions: [
+          ['US', 9000, 9],
+          ['EU', 6000, 6],
+        ],
+        latency: 101,
+      },
+      {
+        version: '7.7',
+        regions: [
+          ['US', 1800, 15],
+          ['EU', 1200, 16],
+        ],
+        latency: 187,
+      },
+    ],
+  }[journey]
   const m = impact(
     healthy
       ? [
-          cohorts[0],
+          sets[0],
           {
-            ...cohorts[1],
-            latency: 204,
-            regions: [
-              ['US', 1150, 2],
-              ['EU', 850, 2],
-            ],
+            ...sets[1],
+            latency: sets[0].latency,
+            regions: sets[1].regions.map(([region, count]) => [
+              region,
+              count,
+              Math.round(
+                (count * sets[0].regions[0][2]) / sets[0].regions[0][1],
+              ),
+            ]),
           },
         ]
-      : cohorts,
+      : sets,
     objective,
   )
   return (
     <div className="st-grid">
       <section>
-        <span className="st-tag">Checkout / matched 5-minute window</span>
+        <span className="st-tag">Journey / matched 5-minute window</span>
+        <div className="st-flex">
+          {['Checkout', 'Sign-in', 'Search'].map((n) => (
+            <button
+              key={n}
+              aria-pressed={journey === n}
+              onClick={() => {
+                choose(n)
+                fix(false)
+              }}
+            >
+              {n}
+            </button>
+          ))}
+        </div>
         <h2>{m.stop ? 'Pause rollout' : 'Within rollout limits'}</h2>
         <p>
           Pause when error rate rises by over 1 percentage point or p95 exceeds
@@ -154,7 +211,9 @@ export function Reliability({ evidence }) {
           <button onClick={() => fix(!healthy)}>
             {healthy ? 'Replay outage' : 'Simulate recovery'}
           </button>{' '}
-          <button onClick={() => evidence('D12')}>View rollout D12</button>
+          {journey === 'Checkout' && (
+            <button onClick={() => evidence('D12')}>View rollout D12</button>
+          )}
         </p>
       </section>
       <section>

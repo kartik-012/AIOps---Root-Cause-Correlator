@@ -80,9 +80,19 @@ class Journal:
 
 
 def stats():
-    return dict(query("""SELECT count(*) AS retained, count(*) FILTER (WHERE published_at IS NULL)
-        AS pending, count(*) FILTER (WHERE handled_at IS NOT NULL) AS handled,
-        max(id) AS last_record FROM kafka_records""")[0])
+    row = dict(query("""
+        SELECT count(*) AS retained, count(*) FILTER (WHERE published_at IS NULL) AS pending,
+            count(*) FILTER (WHERE handled_at IS NOT NULL) AS handled, max(id) AS last_record,
+            coalesce(sum(octet_length(payload::text)),0) AS used_bytes,
+            count(*) FILTER (WHERE topic=ANY(:tracked) AND handled_at IS NULL) AS awaiting_consumer,
+            count(*) FILTER (WHERE topic=:dlq) AS dead_letters,
+            max(id) FILTER (WHERE topic=:dlq) AS latest_dead_letter,
+            greatest(0,extract(epoch FROM now()-min(created_at)
+                FILTER (WHERE topic=ANY(:tracked) AND handled_at IS NULL)))::bigint AS oldest_seconds
+        FROM kafka_records""", tracked=TRACKED, dlq=config.TOPIC_TELEMETRY_DLQ)[0])
+    row.update(record_limit=LIMIT, byte_limit=BYTE_LIMIT,
+               pressure=max(row["retained"] / LIMIT, row["used_bytes"] / BYTE_LIMIT) >= .8)
+    return row
 
 
 def acquire(key):

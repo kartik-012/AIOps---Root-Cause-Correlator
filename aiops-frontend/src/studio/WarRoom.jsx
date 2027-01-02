@@ -1,6 +1,7 @@
-import { useState } from 'react'
+import { useState, useRef, useEffect } from 'react'
 import { advance, transitions } from './model'
 
+import { release, drafts } from './runbooks'
 const names = {
   propose: 'pending',
   approve: 'approved',
@@ -19,6 +20,8 @@ const choices = [
 ]
 export default function WarRoom({
   team,
+  active,
+  signals = [],
   member,
   endpoint,
   refresh,
@@ -42,11 +45,51 @@ export default function WarRoom({
     (team && ['admin', 'operator'].includes(member?.role) && !member.recovery)
   const current = practice ? stage : names[team?.drill?.step] || 'ready'
   const events = practice ? local : team?.events || []
+  const updates = drafts(
+    subject,
+    team?.phase,
+    current,
+    team?.version ?? events.length,
+  )
+  const revision = JSON.stringify(updates)
   const reviewing = current === 'pending'
   const acting = practice ? role : reviewing ? 'Reviewer' : 'Operator'
   const blocked =
     reviewing && !practice && team?.drill?.actor === member?.username
-  async function submit(action) {
+  const pending = useRef(null)
+  const [signal, selectSignal] = useState(''),
+    [sync, stamp] = useState(''),
+    [approved, approve] = useState('')
+  const book = team?.casebook,
+    correction = book?.correction
+  const [base, remember] = useState(null)
+  const incoming = events.filter((e) => e.version > base?.version)
+  const link = useRef(refresh)
+  link.current = refresh
+  useEffect(() => {
+    if (!active || practice || !team || busy || conflict !== null) return
+    let closed = false,
+      timer
+    const tick = async () => {
+      if (closed) return
+      if (!document.hidden) {
+        const ok = await link.current()
+        if (closed) return
+        stamp(
+          ok
+            ? 'Updated ' + new Date().toLocaleTimeString()
+            : 'Offline · reconnecting',
+        )
+      }
+      timer = setTimeout(tick, 15000)
+    }
+    timer = setTimeout(tick, 15000)
+    return () => {
+      closed = true
+      clearTimeout(timer)
+    }
+  }, [active, busy, practice, !!team, conflict])
+  async function submit(action, reviewAction, target) {
     if (!writable || busy || conflict !== null) return
     const note =
       kind +
@@ -65,7 +108,10 @@ export default function WarRoom({
         {
           actor: role,
           note: action
-            ? 'RB-07 · ' +
+            ? release.id +
+              ' v' +
+              release.revision +
+              ' · ' +
               action +
               ' → ' +
               next +
@@ -82,21 +128,38 @@ export default function WarRoom({
       if (!action) type('')
       return
     }
+    const correcting = !action && !reviewAction && kind === 'Correction' && book
+    if (correcting && !signal) {
+      say('Select the signal that supports the correction.')
+      return
+    }
+    const edit = !action && !reviewAction
+    const input = {
+      kind: 'note',
+      version: edit && base ? base.version : team.version,
+      ...(reviewAction
+        ? { review: reviewAction, target }
+        : action
+          ? { simulation: action.split(' ')[0].toLowerCase() }
+          : correcting
+            ? { note: draft.trim(), review: 'correct', evidence: signal }
+            : { note }),
+    }
+    const key = JSON.stringify(input)
+    if (pending.current?.key !== key)
+      pending.current = { key, operation: crypto.randomUUID?.() }
     wait(true)
     try {
       const res = await fetch(endpoint + '/activity', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          kind: 'note',
-          version: team.version,
-          ...(action
-            ? { simulation: action.split(' ')[0].toLowerCase() }
-            : { note }),
+          ...input,
+          operation: pending.current.operation,
         }),
       })
       if (res.status === 409) {
-        review(team.version)
+        review(input.version)
         await refresh()
         return
       }
@@ -104,7 +167,12 @@ export default function WarRoom({
         throw Error(
           'Update declined. Check your role and the latest incident version.',
         )
-      if (!action) type('')
+      pending.current = null
+      if (edit) {
+        type('')
+        remember(null)
+        selectSignal('')
+      }
       say(
         (await refresh())
           ? 'Saved to shared history.'
@@ -123,13 +191,26 @@ export default function WarRoom({
   return (
     <div className="st-grid">
       <section>
-        <span className="st-tag">RB-07 / Release engineering</span>
-        <h2>Isolate the candidate</h2>
+        <span className="st-tag">
+          {release.id} v{release.revision} / {release.owner}
+        </span>
+        <h2>{release.title}</h2>
+        <p>{release.scope}. Infrastructure stays unchanged.</p>
+        <details id="st-release-instructions">
+          <summary>Approved training procedure · {release.id}</summary>
+          <p>{release.prerequisite}</p>
+          <ol>
+            {Object.values(release.steps)
+              .slice(0, 5)
+              .map((s) => (
+                <li key={s}>{s}</li>
+              ))}
+          </ol>
+        </details>
         <p>
-          Sandbox only. Redirect the candidate cohort to the stable control.
-          Roll back if errors exceed 1% or p95 exceeds 350 ms. Infrastructure
-          stays unchanged.
+          <b>Next check</b> · {release.steps[current]}
         </p>
+        <p>{release.rollback}</p>
         {practice ? (
           <div className="st-flex">
             Practice as{' '}
@@ -196,15 +277,83 @@ export default function WarRoom({
           <p>This server has no simulation workflow.</p>
         )}
         <h3>Stakeholder drafts</h3>
+        <p>Internal · {updates.internal}</p>
+        <p>Customer · {updates.external}</p>
+        <button onClick={() => approve(revision)}>
+          Mark draft reviewed locally
+        </button>
         <p>
-          Internal · {subject} is under investigation. Simulation status is{' '}
-          {current}. Confirm service health before closing.
+          {approved === revision
+            ? 'Reviewed for this timeline version.'
+            : 'Review required.'}{' '}
+          No messages are sent.
         </p>
-        <p>
-          Customer · We are investigating a possible service disruption. We will
-          share verified impact and recovery details as they become available.
-        </p>
-        <small>Review before sharing. No messages are sent.</small>
+        {book && (
+          <>
+            <h3>Evidence review</h3>
+            {book.graph ? (
+              <p>
+                Graph captured at {new Date(book.graph.at).toLocaleString()} ·{' '}
+                {book.graph.origin}
+              </p>
+            ) : (
+              writable && (
+                <button
+                  disabled={busy || conflict !== null}
+                  onClick={() => submit(null, 'capture')}
+                >
+                  Capture current map
+                </button>
+              )
+            )}
+            {correction && (
+              <article>
+                <b>
+                  Correction v{correction.version} · {correction.status}
+                </b>
+                <p>{correction.note}</p>
+                <small>
+                  Signal {correction.signal} · {correction.actor}{' '}
+                  {correction.reviewer
+                    ? '· reviewed by ' + correction.reviewer
+                    : ''}
+                </small>
+                {writable &&
+                  correction.status === 'pending' &&
+                  member.username !== correction.actor && (
+                    <div className="st-flex">
+                      {['accept', 'decline'].map((op) => (
+                        <button
+                          key={op}
+                          disabled={busy || conflict !== null}
+                          onClick={() => submit(null, op, correction.version)}
+                        >
+                          {op} correction
+                        </button>
+                      ))}
+                    </div>
+                  )}
+              </article>
+            )}
+            {Object.entries(book.pins || {}).map(([v, p]) => (
+              <article key={v}>
+                <b>
+                  Pinned v{v} · {p.actor}
+                </b>
+                <p>{p.note}</p>
+                <small>Pinned by {p.pinned_by}</small>{' '}
+                {writable && (
+                  <button
+                    disabled={busy || conflict !== null}
+                    onClick={() => submit(null, 'unpin', Number(v))}
+                  >
+                    Unpin
+                  </button>
+                )}
+              </article>
+            ))}
+          </>
+        )}
       </section>
       <section>
         <div className="st-flex">
@@ -220,6 +369,9 @@ export default function WarRoom({
             </button>
           )}
         </div>
+        {!practice && team && (
+          <small>{sync || 'Refreshes every 15 seconds while visible'}</small>
+        )}
         {writable && (
           <>
             <select
@@ -248,25 +400,79 @@ export default function WarRoom({
                 />
               </div>
             )}
+            {kind === 'Correction' && book && (
+              <select
+                aria-label="Supporting signal"
+                value={signal}
+                onChange={(e) => selectSignal(e.target.value)}
+              >
+                <option value="">Choose supporting evidence</option>
+                {signals.map((r) => (
+                  <option key={r.id} value={r.id}>
+                    {r.name} · {r.label} +{r.t}s
+                  </option>
+                ))}
+              </select>
+            )}
             <textarea
               value={draft}
-              onChange={(e) => type(e.target.value)}
+              onChange={(e) => {
+                if (!practice && !base)
+                  remember({ version: team.version, note: events[0]?.note })
+                type(e.target.value)
+                if (!e.target.value) remember(null)
+              }}
               maxLength={850}
               aria-label="Decision text"
               placeholder="Add evidence IDs, a decision or a next check…"
             />
             {conflict !== null && (
               <article>
-                <b>
-                  Your draft is still above. Compare with version {team.version}
-                  .
-                </b>
+                <b>Compare your draft with the shared history</b>
                 <p>
-                  {events[0]?.actor} · {events[0]?.note}
+                  Starting point · v{conflict} ·{' '}
+                  {base?.note || 'No earlier note'}
                 </p>
-                <button onClick={() => review(null)}>
+                <p>Your draft · {draft || 'No text'}</p>
+                {(base ? incoming : events.slice(0, 1)).map((e) => (
+                  <p key={e.version}>
+                    v{e.version} · {e.actor} · {e.note || e.kind}
+                  </p>
+                ))}
+                <button
+                  onClick={() => {
+                    remember({ version: team.version, note: events[0]?.note })
+                    review(null)
+                  }}
+                >
                   Keep draft and review again
                 </button>
+                {draft && incoming.length > 0 && kind !== 'Correction' && (
+                  <button
+                    disabled={
+                      draft.length +
+                        incoming.map((e) => e.note || e.kind).join(' / ')
+                          .length +
+                        3 >
+                      850
+                    }
+                    onClick={() => {
+                      type(
+                        incoming
+                          .slice()
+                          .reverse()
+                          .map((e) => e.note || e.kind)
+                          .join(' / ') +
+                          ' / ' +
+                          draft,
+                      )
+                      remember({ version: team.version, note: events[0]?.note })
+                      review(null)
+                    }}
+                  >
+                    Combine into new note
+                  </button>
+                )}
               </article>
             )}
             <button
@@ -291,6 +497,14 @@ export default function WarRoom({
               {e.version ? '· v' + e.version : ''}
             </small>
             <p>{e.note || e.kind}</p>
+            {writable && book && !book.pins?.[e.version] && (
+              <button
+                disabled={busy || conflict !== null}
+                onClick={() => submit(null, 'pin', e.version)}
+              >
+                Pin v{e.version}
+              </button>
+            )}
           </article>
         ))}
       </section>

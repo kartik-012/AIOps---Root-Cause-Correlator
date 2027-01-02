@@ -228,8 +228,28 @@ function Login({ done, mode = 'password', recovery, backup }) {
   )
 }
 
+function WorkspaceStatus({error, last, attempts}) {
+  const [elapsed,setElapsed]=useState(0)
+  useEffect(()=>{
+    const start=Date.now()
+    const timer=setInterval(()=>setElapsed(Math.floor((Date.now()-start)/1000)),1000)
+    return ()=>clearInterval(timer)
+  },[])
+  return <section className="workspace-status">
+    <small>LIVE WORKSPACE · {location.hostname}</small>
+    <h2 role="status">{!navigator.onLine?'Network offline':error?'Connection interrupted':'Checking availability'}</h2>
+    <p>{last?'Last successful check at '+new Date(last).toLocaleTimeString():'No successful check this session.'}</p>
+    <progress aria-label="Connection check in progress" />
+    <p>{elapsed}s elapsed · {attempts} failed checks</p>
+    <p>{navigator.onLine?'A free server may need time to wake up. Checks retry automatically.':'Reconnect to resume availability checks.'} Changes cannot be saved from this screen.</p>
+    {error && <button type="button" onClick={()=>location.reload()}>Workspace unavailable · Retry</button>}
+    {error && isWriter(location.origin) && <a href="https://aiops-recovery-production.up.railway.app/" rel="noreferrer">Open training data · local changes only</a>}
+  </section>
+}
+
 export function SessionBoundary({ children }) {
   const [state, set] = useState(null)
+  const [checks, updateChecks] = useState({last:null,attempts:0})
   useEffect(() => {
     let active = true
     let checking = false
@@ -245,9 +265,10 @@ export function SessionBoundary({ children }) {
         if (isWriter(location.origin) && !(await health())) throw Error('Not ready')
         failures = 0
         clearTimeout(retry)
-        if (active) set(next)
+        if (active) {updateChecks({last:Date.now(),attempts:0});set(next)}
       } catch {
         if (!active) return
+        updateChecks(c=>({...c,attempts:c.attempts+1}))
         if (isWriter(location.origin) && navigator.onLine) {
           const target = destination(location.origin, configured, ++failures, true)
           if (target) {
@@ -282,15 +303,13 @@ export function SessionBoundary({ children }) {
   if (!state)
     return (
       <div className="account-entry" role="status">
-        Connecting to workspace…
+        <WorkspaceStatus {...checks}/>
       </div>
     )
   if (state.error)
     return (
       <div className="account-entry">
-        <button onClick={() => location.reload()}>
-          Workspace unavailable · Retry
-        </button>
+        <WorkspaceStatus error {...checks}/>
         {state.recovery_origin && (
           <a style={{color:'#a4f4db'}} href={state.recovery_origin + '/demo#investigate'}>
             Open the read-only recovery workspace

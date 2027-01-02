@@ -40,3 +40,9 @@
 .account-security pre{background:#081218;padding:14px;margin:0;text-align:center}
 .account-entry [role=alert],.account-security [role=alert]{color:#ffac94}
 .account-entry .account-form{max-height:none}
+.workspace-status{width:min(92vw,460px);margin:auto;padding:clamp(22px,5vw,38px);border:1px solid #8bb1bb44;background:#0a1924;border-radius:18px;color:#eff6ff;overflow-wrap:anywhere}
+.workspace-status small{font:600 11px/1.6 system-ui;letter-spacing:.09em;color:#98debf}
+.workspace-status p{font:15px/1.6 system-ui;color:#b5cbd9}
+.workspace-status progress{width:100%;accent-color:#c4f598;height:6px}
+.workspace-status a{display:block;color:#98dfce;padding-block:16px}
+.workspace-status button{min-height:44px}

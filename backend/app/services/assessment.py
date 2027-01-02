@@ -1,7 +1,7 @@
 """Evidence checks shared by the incident view and the read-only copilot."""
 
 from datetime import datetime, timedelta, timezone
-from sqlalchemy import select
+from sqlalchemy import select, text
 
 from app.services.privacy import redact
 from app.models.db_models import DeploymentEvent, Incident, ServiceDependency
@@ -126,12 +126,13 @@ def check_evidence(db, row, detail):
         "checks": [{"state": s, "label": label, "text": message} for s, label, message in checks],
         "edges": [{"from": a, "to": b} for a, b, _ in edges],
         "metadata": dependency_quality(edges),
+        "deployment_at": utc(deployment.deployed_at).isoformat() if deployment else None,
         "alternative": alternative,
         "test": test,
     }
 
 
-def prior_matches(db, row, resolved=False):
+def prior_matches(db, row, resolved=False, reviews=False):
     if db.get_bind().dialect.name != "postgresql" or row.anomaly_signature is None:
         return []
     distance = Incident.anomaly_signature.cosine_distance(row.anomaly_signature)
@@ -148,8 +149,22 @@ def prior_matches(db, row, resolved=False):
         .order_by(distance)
         .limit(5 if resolved else 2)
     ).all()
+    outcomes = {}
+    if resolved and reviews and matches:
+        from app.services.casebook import key
+        candidates = {key(inc.id): inc for inc, _ in matches}
+        for book, item in db.execute(text("""
+            SELECT id, payload->'resolution' FROM workspace_actions
+            WHERE id=ANY(:ids) AND expires_at>now()
+        """), {"ids": list(candidates)}):
+            inc = candidates[book]
+            if (item and item.get("status") in {"confirmed", "disputed"}
+                    and item.get("ended") == utc(inc.timestamp_end).isoformat()
+                    and item.get("reviewer") and item["reviewer"] != item.get("actor")):
+                outcomes[inc.id] = {"outcome": item["status"], "check": redact(item["note"])[:350]}
     return [
         {
+            **outcomes.get(inc.id, {}),
             "id": str(inc.id),
             "cause": inc.root_cause_type,
             "flagged": inc.was_false_positive,

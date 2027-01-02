@@ -112,6 +112,19 @@ def annotate(db, row, data, event, actor):
         item.update(status="accepted" if action == "accept" else "declined",
                     reviewer=actor, review_version=version)
         return f"Correction v{event.target} · {item['status']}"
+    if action in {"confirm_fix", "dispute_fix"}:
+        from app.services.assessment import utc
+        item = data.get("resolution", {})
+        if not event.target or not event.note or event.evidence:
+            raise HTTPException(422, "Choose a resolution and describe the recovery check.")
+        if (not row.timestamp_end or item.get("ended") != utc(row.timestamp_end).isoformat()
+                or item.get("status") != "pending" or item.get("version") != event.target):
+            raise HTTPException(409, "This resolution is no longer awaiting review.")
+        if actor == item["actor"]:
+            raise HTTPException(403, "Another responder must review this resolution.")
+        item.update(reviewer=actor, review_version=version, note=event.note,
+                    status="confirmed" if action == "confirm_fix" else "disputed")
+        return f"Resolution v{event.target} · {item['status']} · {event.note}"
     if action == "capture":
         if event.target or event.evidence or event.note:
             raise HTTPException(422, "Capture takes no additional fields.")

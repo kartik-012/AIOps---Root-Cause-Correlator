@@ -240,6 +240,11 @@ def _persist_correlated_incident_sync(
 
 
 def query_incident_detail_joined(db: Session, incident_id: uuid.UUID) -> IncidentDetail | None:
+    result = incident_with_detail(db, incident_id)
+    return result[1] if result else None
+
+
+def incident_with_detail(db: Session, incident_id: uuid.UUID) -> tuple[Incident, IncidentDetail] | None:
     """Fetch full IncidentDetail using SQL JOINs (zero N+1 queries)."""
     row = db.execute(
         select(Incident, Service)
@@ -291,7 +296,7 @@ def query_incident_detail_joined(db: Session, incident_id: uuid.UUID) -> Inciden
 
     sig_list = [float(x) for x in inc.anomaly_signature] if inc.anomaly_signature is not None else None
 
-    return IncidentDetail(
+    return inc, IncidentDetail(
         id=inc.id,
         timestamp_start=inc.timestamp_start,
         timestamp_end=inc.timestamp_end,

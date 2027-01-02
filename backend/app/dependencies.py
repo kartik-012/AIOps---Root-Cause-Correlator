@@ -27,12 +27,15 @@ def postgres_options(settings: Settings) -> dict:
 
 def _build_engine(settings: Settings):
     """Create SQLAlchemy engine from settings."""
+    # Match the eight active request slots on a single database. Keep the existing
+    # smaller pools when multiple regional engines share a connection budget.
+    size = 5 if settings.WRITER_URL or settings.MIRROR_URL or settings.WITNESS_URL else 8
     return create_engine(
         settings.DATABASE_URL,
         hide_parameters=True,
         pool_pre_ping=True,
-        pool_size=5,
-        max_overflow=5,
+        pool_size=size,
+        max_overflow=10-size,
         pool_timeout=5,
         pool_recycle=900,
         connect_args=postgres_options(settings),

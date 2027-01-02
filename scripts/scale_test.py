@@ -55,6 +55,8 @@ async def main():
         assert len(ids)==500
         async def stage(workers,count):
             samples=[]
+            server=[]
+            outside=[]
             timings={}
             status=Counter()
             failed_routes=Counter()
@@ -66,6 +68,11 @@ async def main():
                     begin=time.perf_counter()
                     try:
                         resp=await client.get(route,headers=headers(i))
+                        returned=(time.perf_counter()-begin)*1000
+                        raw=resp.headers.get('x-process-time-ms')
+                        if raw:
+                            server.append(float(raw))
+                            outside.append(max(0,returned-float(raw)))
                         code=str(resp.status_code)
                         if code=='200':
                             data=resp.json()
@@ -90,7 +97,14 @@ async def main():
             by_route={name:dict(requests=len(times),**{
                 'p'+str(p)+'_ms':round(sorted(times)[math.ceil(p*len(times)/100)-1],2) for p in (50,95,99)
             }) for name,times in timings.items()}
-            return dict(by_route=by_route,concurrency=workers,requests=count,seconds=round(elapsed,2),requests_per_second=round(count/elapsed,2),
+            def distribution(times):
+                ordered=sorted(times)
+                if not times:
+                    return None
+                return dict(samples=len(times),**{'p'+str(p)+'_ms':round(ordered[math.ceil(p*len(times)/100)-1],2)
+                                                 for p in (50,95,99)})
+            return dict(inside_handler=distribution(server),outside_handler=distribution(outside),
+                by_route=by_route,concurrency=workers,requests=count,seconds=round(elapsed,2),requests_per_second=round(count/elapsed,2),
                 outcomes=dict(status),errors=count-status['200'],failed_routes=dict(failed_routes),routes=dict(routes),
                 **{'p'+str(p)+'_ms':round(samples[math.ceil(p*count/100)-1],2) for p in (50,95,99)})
         await stage(8,100)

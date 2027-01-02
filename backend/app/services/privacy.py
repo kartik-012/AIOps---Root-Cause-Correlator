@@ -39,8 +39,13 @@ def claims(reply):
             return []
     results = []
     for block, ref in blocks:
+        if ref not in ids:
+            return []
         sentences = re.split(r"(?<=[.!?])\s+", re.sub(r"\[\d{1,3}\]", "", block).strip())
         results.extend({"text": s, "source": ref} for s in sentences if s.strip(" .!?"))
+    # Keep the original response when adjacent references cannot be attributed separately.
+    if set(ids) != {s["source"] for s in results}:
+        return []
     return results
 
 

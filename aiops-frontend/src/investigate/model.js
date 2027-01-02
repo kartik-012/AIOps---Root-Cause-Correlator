@@ -88,7 +88,19 @@ export function handoff(data) {
         e.note,
     ),
   ]
-  return lines.join('\n')
+  return lines.map(redactExport).join('\n')
+}
+
+// Apply only at the export boundary. The responder's original note stays intact.
+export function redactExport(line) {
+  return String(line)
+    .replace(/\b(?:https?|postgresql|redis):\/\/[^\s]+/gi,'REDACTED')
+    .replace(/\b(?:authorization\s*:\s*)?bearer\s+\S+/gi,'REDACTED')
+    .replace(/\b(?:api[-_ ]?key|token|password|secret|access_token|sessionid)\s*[:=]\s*(?:"[^"]*"|'[^']*'|\S+)/gi,'REDACTED')
+    .replace(/[\w.+-]+@[\w.-]+\.[a-z]{2,}/gi,'REDACTED')
+    .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g,'REDACTED')
+    .replace(/(?<!\w)(?:\+?\d[ -]?){10,15}(?!\w)/g,'REDACTED')
+    .replace(/[\r\n\t]/g,' ')
 }
 
 // This walkthrough never writes fabricated records to the workspace.

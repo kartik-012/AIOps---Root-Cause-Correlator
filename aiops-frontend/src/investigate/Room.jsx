@@ -59,10 +59,12 @@ function Team({ data, refresh, member }) {
         workspace.
       </p>
     )
-  const canWrite = member && member.role !== 'viewer'
+  const canWrite = member && member.role !== 'viewer' && !member.recovery
+  const resolution = team.casebook?.resolution
   const controls =
     member?.role === 'admin' || !team.owner || member?.username === team.owner
   async function submit(kind) {
+    const review = ['confirm_fix','dispute_fix'].includes(kind)
     wait(true)
     say('')
     try {
@@ -70,10 +72,11 @@ function Team({ data, refresh, member }) {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          kind,
+          kind: review ? 'note' : kind,
+          ...(review ? {review:kind,target:resolution.version} : {}),
           note,
           version: team.version,
-          owner: owner || null,
+          owner: review ? null : owner || null,
         }),
       })
       const value = await res.json()
@@ -120,6 +123,12 @@ function Team({ data, refresh, member }) {
           {team.phase} · v{team.version}
         </span>
       </div>
+      {resolution && team.phase === 'resolved' && <p>
+        Resolution v{resolution.version} · {resolution.status === 'pending' ?
+          (resolution.actor === member?.username ? 'Waiting for a different responder to review.' :
+            canWrite ? 'Describe how you checked recovery below. Use up to 850 characters.' : 'Awaiting review.')
+          : resolution.status + ' by ' + resolution.reviewer + ' · ' + resolution.note}
+      </p>}
       {canWrite && (
         <>
           <textarea
@@ -131,6 +140,8 @@ function Team({ data, refresh, member }) {
           />
           <div className="im-actions">
             {action('note', 'Add note')}
+            {team.phase === 'resolved' && resolution?.status === 'pending' && member.username !== resolution.actor &&
+              <>{action('confirm_fix','Confirm recovery')}{action('dispute_fix','Dispute recovery')}</>}
             {controls && team.phase !== 'resolved' && (
               <>
                 {!team.owner && action('claim', 'Take ownership')}
@@ -204,6 +215,8 @@ function Team({ data, refresh, member }) {
 
 function Review({ data, select }) {
   const a = data.assessment
+  const [verified, filter] = useState(true)
+  const results = (data.resolved_matches || []).filter(item => !verified || item.outcome === 'confirmed')
   return (
     <>
       {a.checks.map((item) => {
@@ -229,6 +242,18 @@ function Review({ data, select }) {
         <h3>{a.alternative}</h3>
         <p>{a.test}</p>
       </div>
+      {!!data.resolved_matches?.length && <>
+        <h3>Recovery checks</h3>
+        <label><input type="checkbox" checked={verified} onChange={e => filter(e.target.checked)} /> Show only peer-confirmed outcomes</label>
+        <p>Closest resolved cases from the same environment. A second responder’s check cannot prove causation.</p>
+        {!results.length && <p>None of the closest matches has a confirmed outcome.</p>}
+        {results.map(item => <button key={item.id} className="im-result" onClick={() => select(item.id)}>
+          <span>{title(item.cause)} · {item.outcome || 'Unverified'}
+            <small>{item.action || 'No recorded action'}</small>
+            {item.check && <small>Check · {item.check}</small>}
+          </span><b>{confidence(item.similarity)}</b><ArrowUpRight />
+        </button>)}
+      </>}
       <h3>Prior matches</h3>
       {data.previous.map((p) => (
         <button className="im-result" key={p.id} onClick={() => select(p.id)}>
@@ -276,7 +301,7 @@ function ExerciseNotes({ data, update }) {
   </div>
 }
 
-function Investigation({ id, select, still, member, library }) {
+function Investigation({ id, select, still, member, library, actions }) {
   const [data, set] = useState(null)
   const [error, fail] = useState('')
   const [tab, open] = useState('Evidence')
@@ -329,6 +354,19 @@ function Investigation({ id, select, still, member, library }) {
       revision.current++
     }
   }, [id])
+  useEffect(() => {
+    if (!data || studio) return
+    actions.current = (target) => {
+      if (target === 'Studio') return showStudio(true)
+      open(target)
+      requestAnimationFrame(() => {
+        const button = document.querySelector('#room-tools .im-tabs [aria-pressed="true"]')
+        button?.focus()
+        button?.scrollIntoView({block:'start'})
+      })
+    }
+    return () => { actions.current = null }
+  }, [data, studio, actions])
   if (!data)
     return (
       <div className="im-empty">
@@ -462,6 +500,7 @@ function Investigation({ id, select, still, member, library }) {
             {rows.map((s) => (
               <button
                 key={s.id}
+                data-observation={s.id}
                 aria-pressed={selected?.id === s.id}
                 onClick={() => player.current?.(s)}
               >
@@ -505,7 +544,16 @@ function Investigation({ id, select, still, member, library }) {
           </section>
           <section hidden={tab !== 'Copilot'}>
             {!d.simulated ? (
-              <Copilot offline={!!library} detail={d} investigation={data} />
+              <Copilot offline={!!library} detail={d} investigation={data}
+                 onObservation={(id)=>{
+                   const observation=rows.find(s=>String(s.id)===String(id))
+                   if(!observation) return
+                   pick(observation.id)
+                   player.current?.(observation)
+                   const target=document.querySelector('[data-observation="'+CSS.escape(String(id))+'"]')
+                   target?.focus({preventScroll:true})
+                   target?.scrollIntoView({block:'center',behavior:still?'instant':'smooth'})
+                 }} />
             ) : (
               <Copilot
                 offline={!!library} preview
@@ -541,6 +589,34 @@ export default function Room({ still, toggle, library }) {
   const [loaded, ready] = useState(false)
   const [query, search] = useState('')
   const dialog = useRef(null)
+  const actions = useRef(null)
+  const storageKey = 'aiops:views:' + JSON.stringify([member?.username, member?.role, !!library, !!member?.recovery])
+  const [views, setViews] = useState(() => {
+    try {
+      const values = JSON.parse(sessionStorage.getItem(storageKey))
+      if (Array.isArray(values)) return [...new Set(values.filter(v => typeof v === 'string' && v.length <= 96))].slice(0,8)
+    } catch { /* Session storage may be disabled. */ }
+    return []
+  })
+  function updateViews(next) {
+    setViews(next)
+    try { sessionStorage.setItem(storageKey, JSON.stringify(next)) } catch { /* In-memory only. */ }
+  }
+  function showLibrary() {
+    dialog.current.showModal()
+    dialog.current.querySelector('input').focus()
+  }
+  useEffect(() => {
+    function shortcut(e) {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k' &&
+          actions.current && !document.querySelector('dialog[open], .modal-overlay')) {
+        e.preventDefault()
+        showLibrary()
+      }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
   const [route, change] = useState(location.hash)
   useEffect(() => {
     function changed() {
@@ -584,8 +660,8 @@ export default function Room({ still, toggle, library }) {
         <span>/</span>
         <b>Investigation</b>
         <div className="im-actions">
-          <button onClick={() => dialog.current.showModal()}>
-            <Search /> Incidents <ChevronDown />
+          <button onClick={showLibrary}>
+            <Search /> Incidents <kbd>Ctrl K</kbd> <ChevronDown />
           </button>
           <button
             onClick={() => toggle(!still)}
@@ -602,7 +678,7 @@ export default function Room({ still, toggle, library }) {
           {member?.recovery ? <span>Investigation archive</span> : <a href="#preview">
             <ArrowLeft /> AI preview
           </a>}
-          <button onClick={() => dialog.current.showModal()}>
+          <button onClick={showLibrary}>
             {records.length} {library ? "exercises" : "recent"} · switch incident <ChevronDown />
           </button>
           {!library && !member?.recovery && <a href="#console">
@@ -618,6 +694,7 @@ export default function Room({ still, toggle, library }) {
         {current && (
           <Investigation
             key={current}
+            actions={actions}
             id={current}
             still={still}
             member={member}
@@ -629,6 +706,14 @@ export default function Room({ still, toggle, library }) {
       <dialog
         ref={dialog}
         aria-label="Choose incident"
+        onKeyDown={e => {
+          if (!['ArrowUp','ArrowDown'].includes(e.key)) return
+          const choices = [...e.currentTarget.querySelectorAll('input, button[data-choice]')]
+          const index = choices.indexOf(e.target)
+          if (index < 0) return
+          e.preventDefault()
+          choices[(index + (e.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length]?.focus()
+        }}
         onClose={() => search('')}
       >
         <div className="im-between">
@@ -644,9 +729,32 @@ export default function Room({ still, toggle, library }) {
           type="search"
           value={query}
           onChange={(e) => search(e.target.value)}
-          placeholder="Search service, cause or ID"
+          maxLength={96}
+          onKeyDown={e => {
+            if (e.key === 'Enter' && filtered.length && !e.nativeEvent.isComposing) select(filtered[0].incident_id)
+          }}
+          placeholder="Service, cause, ID or action"
           aria-label="Search incident library"
         />
+        <div className="im-commands">
+          {query.trim() && !views.includes(query.trim()) &&
+            <button onClick={() => updateViews([query.trim(), ...views].slice(0,8))}>Save search in this tab</button>}
+          {views.map(v => <span key={v}>
+            <button onClick={() => search(v)}>{v}</button>
+            <button aria-label={'Forget search ' + v} onClick={() => updateViews(views.filter(x => x !== v))}>×</button>
+          </span>)}
+        </div>
+        <div className="im-commands" aria-label="Case shortcuts">
+          {['Evidence','Copilot','Team','Studio', ...(member && !member.recovery && member.role !== 'viewer' && !library && current !== 'example' ? ['Write handoff'] : [])]
+            .filter(v => v.toLowerCase().includes(query.trim().toLowerCase()))
+            .map(v => <button data-choice key={v} onClick={() => {
+              const write = v === 'Write handoff'
+              if (!actions.current) return
+              dialog.current.close()
+              actions.current(write ? 'Team' : v)
+              if (write) requestAnimationFrame(() => document.querySelector('#room-tools textarea[aria-label="Handoff note"]')?.focus())
+            }}>{v}</button>)}
+        </div>
         <small role="status">
           {filtered.length} matches in the latest {records.length} records
         </small>
@@ -661,6 +769,7 @@ export default function Room({ still, toggle, library }) {
           <button
             className="im-result"
             key={r.incident_id}
+            data-choice
             onClick={() => select(r.incident_id)}
             aria-pressed={r.incident_id === current}
           >

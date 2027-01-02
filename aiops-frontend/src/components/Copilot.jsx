@@ -16,7 +16,7 @@ const prompts = [
   'What should I check next?',
 ]
 
-export function Copilot({ detail, investigation, preview = false, jump, offline = false }) {
+export function Copilot({ detail, investigation, preview = false, jump, onObservation, offline = false }) {
   const incident = preview ? 'INC-4821' : detail?.id
   const [status, setStatus] = useState(null)
   const [query, setQuery] = useState('')
@@ -199,11 +199,17 @@ export function Copilot({ detail, investigation, preview = false, jump, offline 
                   const source=shown.sources?.find(s=>s.id===line.source)
                   return <details key={i} className="co-claim">
                     <summary>{line.text} <b>[{line.source}]</b></summary>
-                    <div className="co-fact"><b>{source?.title}</b>{source?.observed&&<small> · Incident start {new Date(source.observed).toLocaleString()}</small>}<p>{source?.text}</p>
+                    <div className="co-fact"><b>{source?.title}</b>{source?.observed&&<small> · {source.time_label || "Incident start"} {new Date(source.observed).toLocaleString()}</small>}<p>{source?.text}</p>
+                    {onObservation && source?.signals?.length>0 && <div className="co-observations">
+                      <small>Linked observations · UTC</small>
+                      {source.signals.map((item,n)=><button type="button" key={item.id}
+                        onClick={()=>onObservation(item.id)}>#{n+1} · {new Date(item.at).toISOString().slice(11,19)}</button>)}
+                    </div>}
                     {preview&&source?.chapter!=null&&<button onClick={()=>jump(source.chapter)}>Show on timeline</button>}</div>
                   </details>
                 }):<p>{shown.answer}</p>}
                 {shown.next_check&&<div className="co-fact"><b>Next check</b><p>{shown.next_check}</p></div>}
+                {shown.alerts?.map(a=><p key={a} role="status" className="co-advisory">{a}</p>)}
                 {shown.quality&&<details><summary>Answer quality · {shown.quality.samples} requests</summary>
                  <small>Current worker · last hour, up to 200 requests · {shown.quality.encoder_errors} encoder errors · {shown.quality.fallbacks} generation fallbacks · {shown.quality.abstentions} refusals · {shown.quality.slow} over 5 seconds</small></details>}
                 {shown.evidence && <div className="co-fact"><b>Original evidence</b><p>{shown.evidence}</p></div>}

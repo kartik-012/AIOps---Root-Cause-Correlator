@@ -85,3 +85,12 @@ test('root service stays named when the affected list only contains callers', ()
   assert.equal(signals(incident)[0].name, 'payment-service')
   assert.ok(handoff({ ...example, incident }).includes('+0s · payment-service'))
 })
+
+test('handoff masks common secrets and contact details without changing history', () => {
+  const note = 'token=mytest https://internal.example/address contact@example.org Bearer test123 10.0.0.1 +441234567890'
+  const record = {...example,team:{events:[{actor:'test',kind:'note',note}]}}
+  const result = handoff(record)
+  assert.doesNotMatch(result,/mytest|internal.example|contact@|test123|10\.0\.0\.1|441234567890/)
+  assert.match(result,/REDACTED/)
+  assert.equal(record.team.events[0].note,note)
+})

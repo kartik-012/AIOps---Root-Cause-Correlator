@@ -8,7 +8,7 @@ from fastapi import APIRouter, HTTPException, Request
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select, text
 
-from app.api.v1.correlation import query_incident_detail_joined
+from app.api.v1.correlation import incident_with_detail
 from app.config import get_settings
 from app.dependencies import DBSession
 from app.identity import audit, principal
@@ -24,7 +24,7 @@ class Event(BaseModel):
     version: int = Field(ge=0)
     kind: Literal["claim", "assign", "note", "monitor", "resolve", "reopen"]
     operation: UUID | None = None
-    review: Literal["pin", "unpin", "correct", "accept", "decline", "capture"] | None = None
+    review: Literal["pin", "unpin", "correct", "accept", "decline", "capture", "confirm_fix", "dispute_fix"] | None = None
     target: int | None = Field(default=None, gt=0)
     evidence: UUID | None = None
     simulation: Literal["propose", "approve", "reject", "run", "verify", "rollback"] | None = None
@@ -103,36 +103,44 @@ def transition(current, event, actor, role):
 def team(db, row, user):
     if not user or db.get_bind().dialect.name != "postgresql":
         return None
-    events = (
-        db.execute(
-            text("""SELECT version,actor,kind,phase,owner_name,note,occurred_at
-        FROM incident_activity WHERE incident_id=:id ORDER BY version DESC LIMIT 50"""),
-            {"id": row.id},
-        )
-        .mappings()
-        .all()
+    # One snapshot for the visible history, pins and the latest drill, even during edits.
+    recovery = getattr(get_settings(), "RECOVERY_ONLY", False)
+    projection = "NULL::jsonb" if recovery else (
+        "(SELECT payload FROM workspace_actions WHERE id=:book AND expires_at>now())"
     )
+    activity, latest, book = db.execute(text(f"""
+        SELECT (SELECT jsonb_agg(e ORDER BY e.version DESC) FROM (
+          SELECT version,actor,kind,phase,owner_name,note,occurred_at
+          FROM incident_activity WHERE incident_id=:id ORDER BY version DESC LIMIT 50
+        ) e), (SELECT jsonb_build_object('actor',actor,'version',version,'note',note)
+          FROM incident_activity WHERE incident_id=:id AND kind='note' AND note LIKE :pattern
+          ORDER BY version DESC LIMIT 1), {projection}
+    """), {"id":row.id,"pattern":PREFIX+"%","book":casebook.key(row.id)}).one()
+    events = activity or []
+    drill = {"step":"ready"}
+    if latest:
+        drill = {"step": latest["note"][len(PREFIX):].split(" ",1)[0],
+                 "actor":latest["actor"], "version":latest["version"]}
     members = []
     if user["role"] != "viewer":
         members = db.scalars(text("""SELECT username FROM workspace_users
             WHERE active AND role IN ('admin','operator') ORDER BY username""")).all()
-    return {**state_for(row, events[0] if events else None), "members": members, "events": events,
-            "drill": drill_state(db, row.id),
-            "casebook": None if getattr(get_settings(), "RECOVERY_ONLY", False) else casebook.get(db, row.id)}
+    return {**state_for(row, events[0] if events else None), "members":members, "events":events,
+            "drill":drill, "casebook":None if recovery else book or {}}
 
 
 @router.get("/{incident_id}")
 def investigate(incident_id: UUID, request: Request, db: DBSession):
-    row = db.get(Incident, incident_id)
-    if not row:
+    result = incident_with_detail(db, incident_id)
+    if not result:
         raise HTTPException(404, "Stored incident not found")
-    detail = query_incident_detail_joined(db, incident_id)
+    row, detail = result
     user = getattr(request.state, "user", None)
     return {
         "incident": detail,
         "assessment": check_evidence(db, row, detail),
         "previous": prior_matches(db, row),
-        "resolved_matches": prior_matches(db, row, resolved=True),
+        "resolved_matches": prior_matches(db, row, resolved=True, reviews=bool(user) and not getattr(get_settings(), "RECOVERY_ONLY", False)),
         "team": team(db, row, user),
         "environment": row.environment,
         "recorded": utc(row.created_at),
@@ -198,6 +206,13 @@ def update_incident(incident_id: UUID, event: Event, request: Request, db: DBSes
     elif event.kind == "reopen":
         row.timestamp_end = None
         row.resolution_action = None
+    if event.kind in {"resolve", "reopen"}:
+        book = casebook.get(db, incident_id)
+        book.pop("resolution", None)
+        if event.kind == "resolve":
+            book["resolution"] = {"version": event.version + 1, "actor": actor,
+                                  "ended": utc(row.timestamp_end).isoformat(), "status": "pending"}
+        casebook.store(db, incident_id, book)
     db.execute(
         text("""INSERT INTO incident_activity
         (incident_id,version,actor,kind,phase,owner_name,note)

@@ -25,3 +25,8 @@
 .investigation dialog.helper{max-height:92svh;overflow:auto}
 .investigation .helper h3{margin:12px 0 8px}
 .investigation .helper .copilot form{gap:8px}
+.co-observations{display:flex;gap:6px;flex-wrap:wrap;margin:10px 0}
+.co-observations small{flex-basis:100%}
+.co-observations button{min-height:44px;border:1px solid #80dec875;background:#122831;color:#baf2da;border-radius:7px;cursor:pointer;font:inherit;padding:6px 10px}
+.co-observations button:hover,.co-observations button:focus-visible{background:#21483f;outline:2px solid #96f8dc}
+.co-advisory{border-left:3px solid #f1b467;padding:8px 12px;background:#ffb0400c;color:#fed7a4}

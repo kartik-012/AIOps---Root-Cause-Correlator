@@ -99,5 +99,13 @@ async def ask(payload: Question, request: Request, db: DBSession, _operator=Depe
     if payload.generate and generation.enabled(get_settings()):
         result = await generation.generate(get_settings(), facts, result)
     quality.record(result, time.monotonic() - started)
-    return {**result, "claims": claims(result), "quality": quality.report(),
+    stats = quality.report()
+    alerts = []
+    if result.get("encoder_unavailable"):
+        alerts.append("Encoder offline. Check the local model before relying on semantic search.")
+    if result.get("fallback") in {"generator_unavailable","generator_cooling","no_verified_draft"}:
+        alerts.append("Draft unavailable. The answer uses the original evidence.")
+    if stats["samples"] >= 5 and stats["slow"] * 5 >= stats["samples"]:
+        alerts.append("At least one in five recent requests on this worker took over five seconds.")
+    return {**result, "claims": claims(result), "quality": stats, "alerts": alerts,
             "incident":str(payload.incident),"simulated":preview}

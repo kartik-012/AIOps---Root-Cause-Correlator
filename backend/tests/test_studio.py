@@ -125,6 +125,30 @@ def test_real_versioned_approval(monkeypatch):
             change("admin", 12, "accept", target=12)
             assert casebook.get(db,row.id)["correction"]["status"] == "accepted"
             assert db.scalar(text("SELECT count(*) FROM incident_activity WHERE incident_id=:i"), {"i":row.id})==13
+            def transition(version, kind):
+                api.update_incident(row.id, api.Event(version=version, kind=kind, note="Pool restored"),
+                                    users["operator"], db)
+
+            transition(13, "claim")
+            transition(14, "monitor")
+            transition(15, "resolve")
+            for role, target, code in [("operator", 16, 403), ("viewer", 16, 403), ("admin", 15, 409)]:
+                with pytest.raises(HTTPException) as invalid:
+                    change(role, 16, "confirm_fix", target=target, note="Metrics stable")
+                assert invalid.value.status_code == code
+            change("admin", 16, "confirm_fix", target=16, note="Five minutes stable ops@example.org")
+            later = api.Incident(tenant_id=row.tenant_id, environment=row.environment,
+                                 timestamp_start=datetime(2099, 1, 1), anomaly_signature=[1.0]*7)
+            def outcome():
+                return next(x for x in prior_matches(db, later, resolved=True, reviews=True) if x["id"] == str(row.id))
+            assert outcome()["outcome"] == "confirmed" and "example" not in outcome()["check"]
+            transition(17, "reopen")
+            assert "resolution" not in casebook.get(db,row.id)
+            transition(18, "monitor")
+            transition(19, "resolve")
+            assert "outcome" not in outcome()
+            change("admin", 20, "dispute_fix", target=20, note="Failures returned")
+            assert outcome()["outcome"] == "disputed"
         txn.rollback()
     engine.dispose()
 
@@ -141,6 +165,16 @@ def test_encoder_outage_reported(monkeypatch):
     reply = asyncio.run(copilot.infer(Settings(COPILOT_PROVIDER="semantic"),
                         copilot.REPLAY, "What changed?", True))
     assert reply["encoder_unavailable"] and reply["mode"] == "lookup" and reply["citations"]
+    from types import SimpleNamespace
+    from app.api.v1 import copilot as endpoint
+    from app.services.privacy import Quality
+    monkeypatch.setattr(endpoint, "quality", Quality())
+    monkeypatch.setattr(endpoint, "get_settings", lambda: Settings(COPILOT_PROVIDER="semantic"))
+    response = asyncio.run(endpoint.ask(
+        endpoint.Question(question="What changed?", incident="INC-4821", generate=False),
+        SimpleNamespace(client=None), None))
+    assert response["mode"] == "lookup" and response["quality"]["encoder_errors"] == 1
+    assert any("Encoder offline" in alert for alert in response["alerts"])
 
 def test_sensitive_evidence_and_claim_links():
     from app.services.privacy import redact, claims, clean_fact, Quality
@@ -235,3 +269,14 @@ def test_geographic_abstention(question):
     from app.services import copilot
     result = asyncio.run(copilot.infer(None, copilot.REPLAY, question, True))
     assert not result["citations"] and "region-tagged" in result["next_check"]
+
+
+def test_event_links_and_adjacent_references():
+    from app.services.copilot import Fact, validated_reply
+    from app.services.privacy import claims
+    fact=Fact("Alert timeline","Latency increased.",observed="2027-01-01T00:00:00Z",
+              signals=(("obs","2027-01-01T00:00:05Z"),),time_label="First observation")
+    result=validated_reply("Latency increased. [1]",[fact])
+    assert result["sources"][0]["signals"]==[{"id":"obs","at":"2027-01-01T00:00:05Z"}]
+    assert claims({"answer":"Shared evidence [1][2]", "citations":[1,2]})==[]
+    assert [c["source"] for c in claims({"answer":"A. [1] B. [2]", "citations":[1,2]})]==[1,2]

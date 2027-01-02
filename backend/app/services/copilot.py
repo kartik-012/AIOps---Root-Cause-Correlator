@@ -21,6 +21,8 @@ class Fact:
     text: str
     chapter: int | None = None
     observed: str | None = None
+    signals: tuple = ()
+    time_label: str = "Incident start"
 
 
 REPLAY = (
@@ -73,7 +75,24 @@ def record_facts(db: Session, incident_id: UUID) -> list[Fact]:
     facts.append(Fact("Alternative",assessment["alternative"] + " " + assessment["test"]))
     facts.append(Fact("Review",assessment["test"] +
                       " Verify spare capacity and obtain human approval before a canary. No change was executed by this assistant."))
-    return [Fact(f.title, clean_fact(f.text), f.chapter, utc(row.timestamp_start).isoformat()) for f in facts]
+    links = tuple((str(a.id), utc(a.detected_at).isoformat()) for a in detail.anomalies)
+    output = []
+    for fact in facts:
+        attached = ()
+        stamp = utc(row.timestamp_start).isoformat()
+        label = "Incident start"
+        if links and fact.title in {"Anomalies","Alert timeline","Evidence checks"}:
+            attached = links[:6] if fact.title=="Anomalies" else links[:8]
+            if fact.title=="Alert timeline" and len(links)>8:
+                attached += (links[-1],)
+            stamp = attached[0][1]
+            label = "First observation"
+        elif fact.title=="Change window" and assessment.get("deployment_at"):
+            stamp, label = assessment["deployment_at"], "Deployment"
+        elif fact.title=="pgvector history":
+            stamp = None
+        output.append(Fact(fact.title, clean_fact(fact.text), fact.chapter, stamp, attached, label))
+    return output
 
 
 class InferenceUnavailable(Exception):
@@ -211,7 +230,8 @@ def validated_reply(text: str, facts: list[Fact]):
     if not numbers.issubset(available):
         raise InferenceUnavailable()
     return {"answer":redact(text), "citations":ids,
-            "sources":[{"id":i,"title":fact.title,"text":fact.text,"chapter":fact.chapter, **({"observed":fact.observed} if fact.observed else {})}
+            "sources":[{"id":i,"title":fact.title,"text":fact.text,"chapter":fact.chapter, **({"observed":fact.observed,"time_label":fact.time_label} if fact.observed else {}),
+                     **({"signals":[{"id":k,"at":t} for k,t in fact.signals]} if fact.signals else {})}
                        for i,fact in enumerate(facts,1)]}
 
 

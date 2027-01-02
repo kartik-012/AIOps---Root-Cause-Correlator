@@ -1,0 +1,318 @@
+{
+  "GET /": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "GET /api/v1/auth/audit": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "GET /api/v1/auth/oidc/callback": {
+    "primary": "anonymous",
+    "recovery": "anonymous"
+  },
+  "GET /api/v1/auth/session": {
+    "primary": "anonymous",
+    "recovery": "anonymous"
+  },
+  "GET /api/v1/auth/users": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "GET /api/v1/copilot/status": {
+    "primary": "viewer",
+    "recovery": "viewer"
+  },
+  "GET /api/v1/correlation/incidents/{incident_id}": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/deployments": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/detection/anomalies": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/detection/metrics/live": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/diagnostics/all": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/diagnostics/ebpf/{service_id}": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/diagnostics/{service_id}/health": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/diagnostics/{service_id}/resources": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/impact/{incident_id}": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/incidents": {
+    "primary": "viewer",
+    "recovery": "viewer"
+  },
+  "GET /api/v1/investigations/{incident_id}": {
+    "primary": "viewer",
+    "recovery": "viewer"
+  },
+  "GET /api/v1/kafka/status": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/kafka/topics": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/operations/database": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "GET /api/v1/prediction/blast-radius/{incident_id}": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/runbook/governance/{session_id}": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "GET /api/v1/runbook/{root_cause_type}": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/runbook/{root_cause_type}/bandit-rankings": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/services": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /api/v1/services/graph": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /graphql": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "GET /health": {
+    "primary": "anonymous",
+    "recovery": "anonymous"
+  },
+  "GET /metrics": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "GET /ready": {
+    "primary": "anonymous",
+    "recovery": "anonymous"
+  },
+  "PATCH /api/v1/auth/users/{username}": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/auth/login": {
+    "primary": "anonymous",
+    "recovery": "closed"
+  },
+  "POST /api/v1/auth/logout": {
+    "primary": "viewer",
+    "recovery": "viewer"
+  },
+  "POST /api/v1/auth/mfa/confirm": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/auth/mfa/disable": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/auth/mfa/setup": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/auth/oidc/start": {
+    "primary": "anonymous",
+    "recovery": "anonymous"
+  },
+  "POST /api/v1/auth/password": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/auth/revoke": {
+    "primary": "viewer",
+    "recovery": "viewer"
+  },
+  "POST /api/v1/auth/users": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/chaos/gameday": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/chaos/inject": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/chaos/trace-critical-path": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/copilot/ask": {
+    "primary": "viewer",
+    "recovery": "viewer"
+  },
+  "POST /api/v1/correlation/lagged-cross-correlation": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/correlation/run": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/counterfactual/simulate": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/deployments": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/detection/ingest": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/diagnostics/otlp/v1/traces": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/diagnostics/{service_id}/inject-fault": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/diagnostics/{service_id}/restore": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/eval/benchmark-100-node": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/eval/run-scenarios": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/eval/stress": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/explain/{incident_id}": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/integrations/llm/post-mortem": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/integrations/slack/webhook": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/investigations/{incident_id}/activity": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/kafka/publish-batch": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/kafka/publish-telemetry": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/runbook/governance/{session_id}/acknowledge-investigate": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/runbook/governance/{session_id}/approve-magic-link": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/runbook/governance/{session_id}/break-glass": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/runbook/governance/{session_id}/send-to-phone": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/runbook/governance/{session_id}/shadow-dry-run": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/runbook/{incident_id}/approve": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/runbook/{incident_id}/execute-canary": {
+    "primary": "admin",
+    "recovery": "closed"
+  },
+  "POST /api/v1/runbook/{incident_id}/governance/request-dossier": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/services": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/services/dependencies": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/suppression/check": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/suppression/mark-false-positive/{incident_id}": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /api/v1/suppression/similar": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "POST /api/v1/telemetry/otel": {
+    "primary": "operator",
+    "recovery": "closed"
+  },
+  "POST /graphql": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "WS /api/v1/ws/incidents": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "WS /graphql": {
+    "primary": "viewer",
+    "recovery": "closed"
+  },
+  "WS /ws/incidents": {
+    "primary": "viewer",
+    "recovery": "closed"
+  }
+}

@@ -62,3 +62,32 @@ export class Adapter {
     await run("DELETE FROM identity_store.objects WHERE content->>'grantId'=$1",[grant])
   }
 }
+
+export const passkeyRepository = {
+  async read(id) {
+    const r=await run("SELECT content FROM identity_store.objects WHERE kind='DeviceKeys' AND id=$1",[id])
+    return r.rows[0]?.content || {version:'empty',keys:[]}
+  },
+  async save(id,expected,state) {
+    const result=expected==='empty'
+      ? await run(`INSERT INTO identity_store.objects(kind,id,content,expires)
+          VALUES('DeviceKeys',$1,$2,'infinity') ON CONFLICT DO NOTHING`,[id,state])
+      : await run(`UPDATE identity_store.objects SET content=$2
+          WHERE kind='DeviceKeys' AND id=$1 AND content->>'version'=$3`,[id,state,expected])
+    return result.rowCount===1
+  },
+  async rotate(id,version) {
+    await run(`INSERT INTO identity_store.objects(kind,id,content,expires)
+      VALUES('DeviceKeys',$1,$2,'infinity')
+      ON CONFLICT(kind,id) DO UPDATE SET content=excluded.content`,[id,{version,keys:[]}])
+  },
+  async put(id,payload,lifetime) {
+    await run(`INSERT INTO identity_store.objects(kind,id,content,expires)
+      VALUES('DeviceCeremony',$1,$2,now()+make_interval(secs=>$3))`,[id,payload,lifetime])
+  },
+  async take(id) {
+    const r=await run(`DELETE FROM identity_store.objects WHERE kind='DeviceCeremony'
+      AND id=$1 AND expires>now() RETURNING content`,[id])
+    return r.rows[0]?.content
+  }
+}

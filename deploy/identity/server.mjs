@@ -1,4 +1,5 @@
-import {Adapter, ready, attempt, acceptStep} from './store.mjs'
+import {ceremonies} from './passkeys.mjs'
+import {passkeyRepository, Adapter, ready, attempt, acceptStep} from './store.mjs'
 import http from 'node:http'
 import { scrypt, timingSafeEqual, createPrivateKey } from 'node:crypto'
 import { promisify } from 'node:util'
@@ -76,7 +77,10 @@ const form = readFileSync(new URL('signin.html', import.meta.url), 'utf8')
 const derive = promisify(scrypt)
 let checking = false
 
-async function authenticate(fields) {
+const passkeys=ceremonies({issuer,accounts,repository:passkeyRepository,authenticate})
+const client=readFileSync(new URL('devices.js',import.meta.url))
+
+async function authenticate(fields,requireCode=true) {
   const now = Date.now()
   const account = accounts.get(fields.get('username'))
   if (checking) return false
@@ -91,7 +95,8 @@ async function authenticate(fields) {
     const delta = /^\d{6}$/.test(token) ? otp.validate({token, timestamp:now, window:1}) : null
     const step = Math.floor(now / 30000) + delta
     if (!timingSafeEqual(hash, Buffer.from(candidate.digest,'hex')) || !account
-        || delta === null) return false
+        || (requireCode && delta === null)) return false
+    if (!requireCode) return account.subject
     return await acceptStep(account.subject,step) ? account.subject : false
   } finally { checking = false }
 }
@@ -111,9 +116,14 @@ async function handler(req, res) {
   }
   if (req.headers.host !== new URL(issuer).host) return res.writeHead(400).end()
   if (req.url === '/') return res.writeHead(302,{Location:WORKSPACE_ORIGIN+'/demo'}).end()
+  if (req.url==='/devices.js' && req.method==='GET') {
+    res.writeHead(200,{'Content-Type':'text/javascript; charset=utf-8'})
+    return res.end(client)
+  }
   if (!req.url.startsWith('/signin/')) return protocol(req,res)
   // A no-referrer policy strips Origin from browser form posts. Preserve it only on this host.
   res.setHeader('Referrer-Policy','same-origin')
+  res.setHeader('Content-Security-Policy',"default-src 'none'; connect-src 'self'; script-src 'self'; style-src 'unsafe-inline'; form-action 'self' "+[...clients.values()].map(c=>c.origin).join(' ')+"; frame-ancestors 'none'; base-uri 'none'")
   const {uid, prompt, params, session} = await provider.interactionDetails(req,res)
   if (req.url !== '/signin/' + uid || !clients.has(params.client_id) || params.scope !== 'openid')
     return res.writeHead(400).end()
@@ -124,14 +134,37 @@ async function handler(req, res) {
   }
   if (prompt.name !== 'login') return res.writeHead(400).end()
   if (req.method === 'POST') {
-    if (req.headers.origin !== issuer || req.headers['content-type'] !== 'application/x-www-form-urlencoded')
+    if(req.headers.origin!==issuer) return res.writeHead(403).end()
+    if(req.headers['content-type']==='application/json') {
+      const chunks=[]
+      let size=0
+      for await (const chunk of req) {
+        if ((size+=chunk.length)>32768) return res.writeHead(413).end()
+        chunks.push(chunk)
+      }
+      res.setHeader('Content-Type','application/json')
+      try {
+        const body=JSON.parse(Buffer.concat(chunks).toString('utf8'))
+        const result=body.action==='finish'?await passkeys.finish(uid,body):await passkeys.begin(uid,body)
+        return res.end(JSON.stringify(result))
+      } catch {
+        res.statusCode=400
+        return res.end(JSON.stringify({error:'Unable to verify this device. Use a fresh code or start again.'}))
+      }
+    }
+    if (req.headers['content-type'] !== 'application/x-www-form-urlencoded')
       return res.writeHead(403).end()
     let data = ''
     for await (const chunk of req) {
       data += chunk
       if (data.length > 2048) return res.writeHead(413).end()
     }
-    const accountId = await authenticate(new URLSearchParams(data))
+    const fields = new URLSearchParams(data)
+    if(fields.has('device_grant')) {
+      const login=await passkeys.redeem(uid,fields.get('device_grant'))
+      return provider.interactionFinished(req,res,{login},{mergeWithLastSubmission:false})
+    }
+    const accountId = await authenticate(fields)
     if (accountId) {
       return provider.interactionFinished(req,res,{login:{accountId, amr:['pwd','otp','mfa']}},
         {mergeWithLastSubmission:false})
